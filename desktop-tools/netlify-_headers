@@ -1,0 +1,12 @@
+/*.cjs
+  Content-Type: text/javascript; charset=utf-8
+/vendor/*.cjs
+  Content-Type: text/javascript; charset=utf-8
+/*.ttf
+  Content-Type: font/ttf
+/vendor/*.ttf
+  Content-Type: font/ttf
+/version.json
+  Cache-Control: no-store
+/version.js
+  Cache-Control: no-cache

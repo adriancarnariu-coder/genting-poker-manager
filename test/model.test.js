@@ -37,7 +37,7 @@ test('genuine BIFF XLS and OOXML XLSX, all header variants and mixed-format comb
 test('unsupported and corrupt files, missing or ambiguous fields are explicit errors',()=>{
  assert.throws(()=>parseWorkbook(XLSX,Buffer.from('<html>renamed file</html>'),'fake.xls'),/valid/);
  assert.throws(()=>parseWorkbook(XLSX,Buffer.from([80,75,3,4,0,0]),'corrupt.xlsx'),/corrupt/);
- assert.throws(()=>parse([['Name','Chips'],['John Smith',100]]),/Flight/);
+ assert.deepEqual(parse([['Name','Chips'],['John Smith',100]]).map(x=>x.flight),[''],'no Flight column: accepted with an empty flight (single-flight events)');
  assert.throws(()=>parse([['Name','Flight','Chips','Stack'],['John Smith','A',100,100]]),/ambiguous/);
  assert.equal(parse([['Name','Flight','Chips','GDPR','GDPR Consent'],['John Smith','A',100,'Y','NO']])[0].consentConflict,true);
  assert.throws(()=>parse([['Name','Forename','Surname','Flight','Chips'],['John Smith','Jane','Smith','A',100]]),/differs/);
@@ -72,7 +72,7 @@ test('flight normalization A-H handles original and existing records without mut
  for(const raw of ['',undefined,'I','1I','Day 1 J','10D','Day 2 A','A/B','TEST','A1','1D1'])assert.equal(normalizeFlight(raw),null);
  const records=parse([headers,[1,'John','Smith',100,' 1 d ','Entered','YES'],[2,'Private','Name',200,'Day 1 E','Entered','NO']]);const saved=JSON.stringify(records);const rows=publicRows(records);assert.deepEqual(rows.map(r=>[r.rank,r.name,r.flight,r.chips]),[[1,'P. N.','Day 1E',200],[2,'John Smith','Day 1D',100]]);assert.equal(records[0].originalFlight,' 1 d ');assert.equal(records[0].flight,'1 d');assert.equal(JSON.stringify(records),saved);
  for(const query of ['D','d','1D','1 d','Flight D'])assert.equal(filterRows(rows,{flight:query}).rows[0].rank,2);
- const legacy={qualified:true,originalName:'John Smith',originalGdpr:'YES',flight:'1 F',chips:100};assert.equal(publicRows([legacy])[0].flight,'Day 1F');assert.equal(legacy.flight,'1 F');assert.equal(invalidRecords([{...legacy,flight:'ZZ'}]).length,1);assert.equal(publicRows([{...legacy,flight:'ZZ'}])[0].flight,'—');
+ const legacy={qualified:true,originalName:'John Smith',originalGdpr:'YES',flight:'1 F',chips:100};assert.equal(publicRows([legacy])[0].flight,'Day 1F');assert.equal(legacy.flight,'1 F');assert.equal(invalidRecords([{...legacy,flight:'ZZ'}]).length,0,'a custom flight name is valid');assert.equal(publicRows([{...legacy,flight:'ZZ'}])[0].flight,'ZZ','custom flight name shown as in the file');assert.equal(invalidRecords([{...legacy,flight:''}]).length,1,'an empty flight still needs checking');assert.equal(publicRows([{...legacy,flight:''}])[0].flight,'—');
  const drawn=[],c={fillRect(){},drawImage(){},fillText(v){drawn.push(String(v));},measureText(v){return {width:String(v).length*8};},save(){},restore(){},beginPath(){},ellipse(){},stroke(){},rect(){},clip(){}};drawLeaderboard({getContext:()=>c},rows,{naturalWidth:1440,naturalHeight:620});assert(drawn.includes('Day 1D'));assert(drawn.includes('Day 1E'));assert(!drawn.includes('1 d'));assert(!drawn.includes('Day 1 E'));
 });
 test('real D/E reports retain raw flights and export normalized D/E',{skip:!process.env.GENTING_REAL_FIXTURES},()=>{

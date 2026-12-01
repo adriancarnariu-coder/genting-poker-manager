@@ -14,13 +14,39 @@ export function parseSessionBackup(value){
  if(details.date&&(!/^\d{4}-\d{2}-\d{2}$/.test(details.date)||!Number.isFinite(Date.parse(details.date))||new Date(details.date).toISOString().slice(0,10)!==details.date))fail('the tournament date is invalid.');
  if(!validTournamentTime(details.time))fail('the tournament time is invalid.');
  // V51 optional details (older backups simply do not have them).
- for(const field of BACKUP_EXTRA_FIELDS)if(field in details&&(typeof details[field]!=='string'||details[field].length>40))fail('tournament '+field+' is invalid.');
+ for(const field of BACKUP_EXTRA_FIELDS)if(field in details&&(typeof details[field]!=='string'||details[field].length>(field==='design'?4000:40)))fail('tournament '+field+' is invalid.');
+ if(typeof details.design==='string'&&details.design){try{const d=JSON.parse(details.design);if(!plain(d))throw 0;}catch{fail('tournament design is invalid.');}}
+ const v54={};
+ for(const field of ['posterType','seatLayout','seatSort','exportFormat','backgroundStyle']){
+  if(field in details){if(typeof details[field]!=='string'||details[field].length>40)fail('invalid poster setting.');v54[field]=details[field];}
+ }
+ if('showFlags' in details){if(typeof details.showFlags!=='boolean')fail('invalid flag setting.');v54.showFlags=details.showFlags;}
+ // V55: a Seat Draw removed by the user stays removed (also table / seat columns from the Day 1 files).
+ if('seatsOff' in details){if(typeof details.seatsOff!=='boolean')fail('invalid seat setting.');v54.seatsOff=details.seatsOff;}
+ if('completedFlights' in details){
+  if(!Array.isArray(details.completedFlights)||details.completedFlights.length>8||details.completedFlights.some(value=>typeof value!=='string'||! /^[A-H]$/.test(value)))fail('invalid completed flights.');
+  v54.completedFlights=details.completedFlights;
+ }
+ if('flightPrizes' in details){
+  if(!plain(details.flightPrizes)||Object.entries(details.flightPrizes).some(([key,value])=>! /^[A-H]$/.test(key)||typeof value!=='string'||value.length>40))fail('invalid flight prize contributions.');
+  v54.flightPrizes=details.flightPrizes;
+ }
+ const seatText=value=>typeof value==='string'&&value.length<=1024;
+ if('officialSeats' in details){
+  if(details.officialSeats!==null&&(!Array.isArray(details.officialSeats)||details.officialSeats.length>50000||details.officialSeats.some(row=>!plain(row)||!['playerId','name','table','seat'].every(key=>seatText(row[key])))))fail('invalid official seat assignments.');
+  v54.officialSeats=details.officialSeats;
+ }
+ if('seatEdits' in details){
+  if(!plain(details.seatEdits)||Object.entries(details.seatEdits).some(([id,row])=>!seatText(id)||!plain(row)||!seatText(row.table)||!seatText(row.seat)||row.key!==undefined&&!seatText(row.key)||row.skip!==undefined&&typeof row.skip!=='boolean'))fail('invalid seat corrections.');
+  v54.seatEdits=details.seatEdits;
+ }
  const ids=new Set(),keys=new Set();let total=0;
  for(const file of data.files){
   if(!plain(file)||typeof file.id!=='string'||!file.id||ids.has(file.id)||typeof file.filename!=='string'||!file.filename||!Array.isArray(file.records))fail('a file entry is invalid or duplicated.');ids.add(file.id);
   total+=file.records.length;if(total>100000)fail('too many records.');
   for(const r of file.records){
    if(!plain(r)||typeof r.key!=='string'||!r.key||keys.has(r.key)||typeof r.originalName!=='string'||typeof r.qualified!=='boolean'||!(r.chips===null||Number.isSafeInteger(r.chips)&&r.chips>=0)||!scalar(r.originalGdpr)||!scalar(r.originalFlight)||!scalar(r.flight)||!scalar(r.originalNationality))fail('a player record is invalid or duplicated.');keys.add(r.key);
+   for(const field of ['table','seat'])if(r[field]!==undefined&&!seatText(r[field]))fail('invalid combined seat assignment.');
    for(const flag of ['consentConflict','nationalityConflict'])if(r[flag]!==undefined&&typeof r[flag]!=='boolean')fail('a conflict flag is invalid.');
    if(r.duplicateStatus!==undefined&&!['keep','drop','distinct'].includes(r.duplicateStatus)||r.duplicateGroup!==undefined&&(typeof r.duplicateGroup!=='string'||r.duplicateGroup.length>200000))fail('a duplicate decision is invalid.');
    sources(r.consentSources,'Consent');sources(r.nationalitySources,'Nationality');
@@ -30,9 +56,9 @@ export function parseSessionBackup(value){
   }
  }
  const extras=Object.fromEntries(BACKUP_EXTRA_FIELDS.filter(field=>typeof details[field]==='string').map(field=>[field,details[field]]));
- return {files:data.files,tournament:{name:details.name,date:details.date,time:formatTournamentTime(details.time),...extras},createdAt:typeof data.createdAt==='string'?data.createdAt:''};
+ return {files:data.files,tournament:{name:details.name,date:details.date,time:formatTournamentTime(details.time),...extras,...v54},createdAt:typeof data.createdAt==='string'?data.createdAt:''};
 }
-export const BACKUP_EXTRA_FIELDS=['paid','flights','bb','prizePool','gtd','firstPrize','minCash','day2Start'];
+export const BACKUP_EXTRA_FIELDS=['paid','flights','bb','prizePool','gtd','firstPrize','minCash','day2Start','structure','prizePoolStatus','day','flightName','design'];
 export function serializeSessionBackup(files,tournament){
  const value=JSON.stringify({application:'genting-poker-manager',version:1,createdAt:new Date().toISOString(),tournament,files});
  parseSessionBackup(value);return value;

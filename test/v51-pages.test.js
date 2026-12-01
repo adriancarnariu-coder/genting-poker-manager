@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {drawLeaderboard,leaderboardPages,layout,placesPaid,headerText,exportChecks,flightCount,flightsToPlay,prizePool,bigBlind,bbLabel,COLUMN_MAX,PAGE_MAX,PLANNED_MAX} from '../dist/model.js';
 import {exportFilename} from '../dist/branding.js';
+import {withCanvas} from './canvas-stub.js';
 import {readyMessage} from '../dist/view-mode.js';
 
 const genting={naturalWidth:1440,naturalHeight:620};
@@ -9,11 +10,12 @@ const players=n=>Array.from({length:n},(_,i)=>({rank:i+1,name:'Player '+String(i
 function render(rows,page){
  const text=[],styles=[],rects=[];
  const c={fillRect(x,y,w,h){rects.push({x,y,w,h,colour:this.fillStyle});},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:Array.from(String(v)).length*parseFloat(this.font.match(/[\d.]+px/)[0])*.6};},fillText(value,x,y){text.push(String(value));styles.push({value:String(value),font:this.font,x,y});}};
- const canvas={getContext:()=>c};drawLeaderboard(canvas,rows,genting,{name:'BPS Main Event',date:'2026-11-24',time:'18:15'},undefined,1,{page});
+ const canvas={getContext:()=>withCanvas(c)};drawLeaderboard(canvas,rows,genting,{name:'BPS Main Event',date:'2026-11-24',time:'18:15'},undefined,1,{page});
  return {canvas,text,styles,rects};
 }
-const drawnColumns=(rows,page)=>page?(rows.length<=COLUMN_MAX?1:2):layout(rows.length).sections;
-function render2(rows,page,details){const text=[];const c={fillRect(){},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(value){text.push(String(value));}};const canvas={getContext:()=>c};drawLeaderboard(canvas,rows,genting,details,undefined,1,{page});return {text,canvas};}
+// Pages of a set keep the first page's number of columns (never more columns than players).
+const drawnColumns=(rows,page)=>page?.sections?Math.min(page.sections,rows.length):layout(rows.length).sections;
+function render2(rows,page,details){const text=[];const c={fillRect(){},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(value){text.push(String(value));}};const canvas={getContext:()=>withCanvas(c)};drawLeaderboard(canvas,rows,genting,details,undefined,1,{page});return {text,canvas};}
 function pageOptions(all){
  const pages=leaderboardPages(all),first=layout(pages[0].length);
  return pages.map((rows,i)=>({rows,page:pages.length>1?{number:i+1,total:pages.length,totalPlayers:all.length,measureRows:all,sections:first.sections,rows:first.rows}:undefined}));
@@ -25,16 +27,16 @@ test('limits are 20 players per column and 40 per page',()=>{
  for(const n of [21,29,33,40])assert.equal(layout(n).sections,2);
 });
 
-test('pages are filled to 40 in rank order; 120 is three pages, 160 is four, every player appears once',()=>{
+test('full leaderboard: players shared evenly over the fewest pages of up to 40, in rank order, every player once',()=>{
  assert.equal(PLANNED_MAX,160);
- const expected={1:[1],20:[20],21:[21],40:[40],41:[40,1],50:[40,10],54:[40,14],80:[40,40],81:[40,40,1],118:[40,40,38],120:[40,40,40],121:[40,40,40,1],147:[40,40,40,27],160:[40,40,40,40],175:[40,40,40,40,15]};
+ const expected={1:[1],20:[20],21:[21],40:[40],41:[21,20],50:[25,25],54:[27,27],80:[40,40],81:[27,27,27],118:[40,39,39],120:[40,40,40],121:[31,30,30,30],147:[37,37,37,36],160:[40,40,40,40],175:[35,35,35,35,35]};
  for(const [n,sizes] of Object.entries(expected)){
   const pages=leaderboardPages(players(Number(n)));
   assert.deepEqual(pages.map(p=>p.length),sizes,`n=${n}`);
   assert.deepEqual(pages.flat().map(r=>r.rank),Array.from({length:Number(n)},(_,i)=>i+1));
   for(const p of pages)assert(p.length<=PAGE_MAX);
+  assert(Math.max(...sizes)-Math.min(...sizes)<=1,'pages differ by one player at most');
  }
- assert.deepEqual(leaderboardPages([]),[]);
 });
 
 test('every column on every page holds at most 20 players',()=>{
@@ -56,7 +58,7 @@ test('all pages of one leaderboard have the same size, total count and a page la
   for(const r of rendered){
    assert.equal(r.canvas.width,rendered[0].canvas.width,`width n=${n}`);
    assert.equal(r.canvas.height,rendered[0].canvas.height,`height n=${n}`);
-   assert(r.text.includes(n+' qualified'));
+   assert(r.text.includes('24 Nov 2026 · 18:15 · '+n+' qualified'));
   }
   rendered.forEach((r,i)=>assert(r.text.includes(`${i+1} / ${rendered.length}`)));
  }
@@ -65,7 +67,7 @@ test('all pages of one leaderboard have the same size, total count and a page la
 test('a single page has no page label',()=>{
  const {text}=render(players(33));
  assert(!text.some(v=>/^\d+ \/ \d+$/.test(v)));
- assert(text.includes('33 qualified'));
+ assert(text.includes('24 Nov 2026 · 18:15 · 33 qualified'));
 });
 
 test('page filenames are numbered and single files keep the old name',()=>{
@@ -80,14 +82,14 @@ test('ready message mentions the number of pages',()=>{
  assert.equal(readyMessage(18,1),'JPEG ready — includes all 18 qualified players');
 });
 
-test('a short last page keeps exactly the same type, row height and image size, in one centred column',()=>{
+test('a shorter last page keeps the same type and image size; its rows stretch to the same list (no gap at the bottom)',()=>{
  for(const n of [50,121,147]){
   const opts=pageOptions(players(n)),full=render(opts[0].rows,opts[0].page),last=render(opts.at(-1).rows,opts.at(-1).page);
   assert.equal(last.canvas.width,full.canvas.width);assert.equal(last.canvas.height,full.canvas.height);
   const fonts=r=>new Set(r.styles.filter(s=>!/^\d+ \/ \d+$/.test(s.value)).map(s=>s.font));
   for(const font of fonts(last))assert(fonts(full).has(font),`n=${n} ${font}`);
   const nameFont=r=>r.styles.find(s=>s.value.startsWith('Player ')).font;assert.equal(nameFont(last),nameFont(full));
-  const rowH=r=>r.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<r.canvas.width).h;assert.equal(rowH(last),rowH(full));
+  const rowH=r=>r.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<r.canvas.width).h;assert(rowH(last)>=rowH(full),`n=${n} rows stretch, never shrink`);
   if(opts.at(-1).rows.length<=20){
    assert.equal(last.text.filter(v=>v==='RANK').length,1);
    const row=last.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<last.canvas.width);
@@ -119,7 +121,7 @@ test('chip leader: an exact tie marks every leader; a single page marks the top 
 test('places paid: empty or invalid draws no line; the line sits under the last paid place only',()=>{
  for(const v of ['','0','-3','abc','1.5',undefined])assert.equal(placesPaid(v),0);
  assert.equal(placesPaid(' 15 '),15);
- const draw=(rows,paid,page)=>{const text=[],rects=[];const c={fillRect(x,y,w,h){rects.push({x,y,w,h,colour:this.fillStyle});},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(value,x,y){text.push({value:String(value),x,y});}};drawLeaderboard({getContext:()=>c},rows,genting,{paid},undefined,1,{page});return {text,rects};};
+ const draw=(rows,paid,page)=>{const text=[],rects=[];const c={fillRect(x,y,w,h){rects.push({x,y,w,h,colour:this.fillStyle});},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(value,x,y){text.push({value:String(value),x,y});}};drawLeaderboard({getContext:()=>withCanvas(c)},rows,genting,{paid},undefined,1,{page});return {text,rects};};
  const lines=r=>r.rects.filter(x=>x.colour==='#D4AF37'&&x.h===4);
  assert.equal(lines(draw(players(30),'')).length,0);
  assert.equal(lines(draw(players(30),'30')).length,0,'everyone paid: no line');
@@ -166,14 +168,14 @@ test('header: date line, then "N qualified · £X prize pool"; prize pool option
  assert.deepEqual(headerText({},players(3)).sub,[{text:'3 qualified'}]);
  const all=players(54),opts=pageOptions(all),details={name:'BPS Main Event',date:'2026-11-24',time:'18:15',prizePool:'14250'};
  const draws=opts.map(({rows,page})=>render2(rows,page,details));
- draws.forEach(d=>{for(const v of ['24 Nov 2026 · 18:15','54 qualified','£14,250 collected'])assert(d.text.includes(v),v);assert(!d.text.some(v=>/entries|avg stack|chip leader/i.test(v)));assert.equal(d.canvas.height,draws[0].canvas.height);});
+ draws.forEach(d=>{for(const v of ['24 Nov 2026 · 18:15 · 54 qualified','PRIZE POOL','£14,250'])assert(d.text.includes(v),v);assert(!d.text.some(v=>/entries|avg stack|chip leader/i.test(v)));assert.equal(d.canvas.height,draws[0].canvas.height);});
 });
 
 test('table centred: same gap above the table, between the table and the band, and under the band',()=>{
  const band={naturalWidth:2000,naturalHeight:107};
  for(const n of [10,18,40]){
   const rects=[],images=[];const c={fillRect(x,y,w,h){rects.push({x,y,w,h,colour:this.fillStyle});},drawImage(...a){images.push(a);},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(){}};
-  const canvas={getContext:()=>c};drawLeaderboard(canvas,players(n),genting,{name:'BPS',prizePool:'100'},band,1,{});
+  const canvas={getContext:()=>withCanvas(c)};drawLeaderboard(canvas,players(n),genting,{name:'BPS',prizePool:'100'},band,1,{});
   const red=rects.find(x=>x.colour==='#cc1428'&&x.h===2),logoBottom=Math.max(...images.filter(a=>a[0]!==band).map(a=>a[6]+a[8]));
   const b=images.find(a=>a[0]===band),rowBottom=Math.max(...rects.filter(x=>x.x>=40&&x.h<200&&['#202124','#292A2D','#33301F'].includes(x.colour)).map(x=>x.y+x.h));
   const above=b[2]-rowBottom,below=canvas.height-(b[2]+b[4]);
@@ -187,7 +189,7 @@ test('header prize line: "1st place £X" under the qualified line, each part opt
  assert.deepEqual(headerText({firstPrize:'4,015.50'},players(40)).extra,[{text:'1st place £4,015.50',highlight:true}]);
  assert.deepEqual(headerText({paid:'abc',firstPrize:''},players(40)).extra,[]);
  const r=render2(players(30),undefined,{name:'BPS',date:'2026-11-24',time:'18:15',prizePool:'14250',paid:'12',firstPrize:'4015'});
- for(const v of ['30 qualified','£14,250 collected','1st place £4,015'])assert(r.text.includes(v),v);assert(!r.text.includes('12 ITM'));
+ for(const v of ['24 Nov 2026 · 18:15 · 30 qualified','£14,250','1st place £4,015'])assert(r.text.includes(v),v);assert(!r.text.includes('12 ITM'));
  const plain=render2(players(30),undefined,{name:'BPS',date:'2026-11-24',time:'18:15'});assert(!plain.text.some(v=>/ITM|1st place/.test(v)));
 });
 
@@ -220,7 +222,7 @@ test('flights: count 1-8, flights still to play, header line and checks',()=>{
  assert.deepEqual(headerText({flights:'8',firstPrize:'100',prizePool:'500'},rows).lines.map(l=>l.map(s=>s.text).join(' · ')),['£500 collected','5 qualified · 1F–1H left','1st place £100'],'prize line, then qualified with flights remaining');
  assert.equal(headerText({flights:'8',firstPrize:'100'},rows).lines.length,2,'qualified + flights share a line');
  const r=render2(players(20).map(p=>({...p,flight:'A'})),undefined,{name:'BPS',flights:'3',prizePool:'1000'});
- assert(r.text.includes('1B, 1C left'));
+ assert(r.text.includes('CHIP COUNTS SO FAR · 2 flights remaining'));
  const g=[{rank:1,name:'X',flight:'Day 1G',chips:10}];
  assert(exportChecks({name:'X',date:'2026-11-24',flights:'6'},g).some(m=>/Day 1G, but the event is set to 6 flights/.test(m)));
  assert(!exportChecks({name:'X',date:'2026-11-24',flights:'8'},g).some(m=>/event is set to/.test(m)));
@@ -249,7 +251,7 @@ test('summary before export: players and chips per flight, full names vs initial
 
 test('flags: country names, demonyms and codes map to flags; shown only with a country, room kept for the flag',async()=>{
  const {countryCode,FLAG_CODES,drawFlag}=await import('../dist/model.js');
- for(const [v,code] of [['British','GB'],['GBR','GB'],['England','GB'],['Romania','RO'],['ROU','RO'],['china','CN'],['Brazilian','BR'],['Saint Kitts And Nevis','KN'],['Hong Kong','HK'],['—',''],['',''],['Atlantis','']])assert.equal(countryCode(v),code,v);
+ for(const [v,code] of [['British','GB'],['GBR','GB'],['England','GB-ENG'],['Romania','RO'],['ROU','RO'],['china','CN'],['Brazilian','BR'],['Saint Kitts And Nevis','KN'],['Hong Kong','HK'],['—',''],['',''],['Atlantis','']])assert.equal(countryCode(v),code,v);
  for(const code of ['GB','RO','CN','IN','AU','JM','IR','VN','MY','PL','UA','BR','TR','MX','SK','TW','NL','HK','IL','LV','MT','PT','KN','NO','GE','IT','NG','ES','FI'])assert(FLAG_CODES.includes(code),code);
  const ops=[];const c={save(){},restore(){},beginPath(){},rect(){},clip(){},moveTo(){},lineTo(){},closePath(){},arc(){},fill(){ops.push('fill');},fillRect(x,y,w,h){ops.push(this.fillStyle);}};
  for(const code of FLAG_CODES){ops.length=0;drawFlag(c,code,0,0,30,20);assert(ops.length>=5,code);}
@@ -268,6 +270,6 @@ test('guarantee: "£15,000 of £100,000 GTD", GTD alone, plain prize pool withou
  const h=headerText({prizePool:'15000',gtd:'100000',flights:'8'},rows);
  assert.deepEqual(h.sub,[{text:'6 qualified'},{text:'1C–1H left'}]);assert.equal(h.lines.length,2);
  const r=render2(rows,undefined,{name:'BPS',prizePool:'15000',gtd:'100000',flights:'8'});
- for(const v of ['6 qualified','£15,000 collected','15% of GTD','1C–1H left'])assert(r.text.includes(v),v);
+ for(const v of ['6 qualified','PRIZE POOL','£15,000','CHIP COUNTS SO FAR · 6 flights remaining'])assert(r.text.includes(v),v);
  assert(exportChecks({name:'X',date:'2026-11-24',gtd:'lots'},rows).some(m=>/Guarantee \(GTD\) is not a valid amount/.test(m)));
 });

@@ -9,12 +9,18 @@ export function readBytes(file,{Reader=globalThis.FileReader,timeout=60000}={}){
  });
 }
 let library;
+// When the reader cannot be fetched, tell apart a stopped local app server (the page is still open but nothing answers
+// at its address) from other loading problems, so the message says what to do.
+export const SERVER_STOPPED='The app is not running at this address any more, so the Excel reader cannot load. Start the app again (for the local test copy: Start V55 TEST.bat), then reload this page and choose the files again.';
+export async function readerError(fetcher=globalThis.fetch){try{const r=await fetcher(new URL('./version.json',import.meta.url).href+'?check='+Date.now(),{cache:'no-store'});if(r.ok)return Error('The Excel reader could not load. Check the connection and try again.');}catch{}return Error(SERVER_STOPPED);}
+// Load the reader once the page is idle, so an import still works if the local server stops later.
+export function preloadExcelLibrary(){const go=()=>loadExcelLibrary().catch(()=>{});if(globalThis.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,1500);}
 export function loadExcelLibrary(){
  if(globalThis.XLSX)return Promise.resolve(globalThis.XLSX);
- if(!library)library=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('./vendor/xlsx.full.min.cjs',import.meta.url).href;const timer=setTimeout(()=>{script.remove();reject(Error('The Excel reader could not load. Check the connection and try again.'));},30000);script.onload=()=>{clearTimeout(timer);globalThis.XLSX?resolve(globalThis.XLSX):reject(Error('The Excel reader is unavailable.'));};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('The Excel reader could not load. Check the connection and try again.'));};document.head.append(script);}).catch(error=>{library=null;throw error;});
+ if(!library)library=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('./vendor/xlsx.full.min.cjs',import.meta.url).href;const timer=setTimeout(()=>{script.remove();reject(Error('The Excel reader could not load. Check the connection and try again.'));},30000);script.onload=()=>{clearTimeout(timer);globalThis.XLSX?resolve(globalThis.XLSX):reject(Error('The Excel reader is unavailable.'));};script.onerror=()=>{clearTimeout(timer);script.remove();readerError().then(reject);};document.head.append(script);}).catch(error=>{library=null;throw error;});
  return library;
 }
-export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=readBytes,loadLibrary=loadExcelLibrary,parse,progress=()=>{},workerTimeout=60000}={}){
+export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=readBytes,loadLibrary=loadExcelLibrary,parse,mode,progress=()=>{},workerTimeout=60000}={}){
  if(!/\.(xls|xlsx)$/i.test(file.name))throw Error('Choose an Excel .xls or .xlsx file, not a JPEG or another document.');
  if(file.size>maxBytes)throw Error('The file exceeds 30 MB.');
  progress('Opening file');const bytes=await read(file);
@@ -27,7 +33,7 @@ export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=rea
    const timer=setTimeout(()=>finish({fallback:true}),workerTimeout);
    try{worker=new WorkerClass(new URL('./excel-worker.js',import.meta.url));worker.onmessage=e=>e.data.kind==='reader'?finish({fallback:true}):e.data.error?finish({error:e.data.error}):Array.isArray(e.data.records)?finish({records:e.data.records}):finish({fallback:true});worker.onerror=()=>finish({fallback:true});worker.onmessageerror=()=>finish({fallback:true});
     // Keep the buffer available if this browser needs the main-thread reader.
-    worker.postMessage({bytes,filename:file.name});
+    worker.postMessage({bytes,filename:file.name,mode});
    }catch{finish({fallback:true});}
   });
   if(result.error)throw Error(result.error);
@@ -37,5 +43,5 @@ export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=rea
  const parseWorkbook=parse||(await import('./model.js')).parseWorkbook;
  // Let the status paint before parsing when a mobile browser cannot run workers.
  await new Promise(resolve=>setTimeout(resolve,0));
- return parseWorkbook(XLSX,bytes,file.name);
+ return parseWorkbook(XLSX,bytes,file.name,mode);
 }
