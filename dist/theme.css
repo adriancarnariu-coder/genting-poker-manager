@@ -169,3 +169,109 @@ header .app-head{text-align:center;width:100%}
 header .app-title{margin:0;font-size:26px;font-weight:800;letter-spacing:.2px;color:#f1f3f4}
 header .app-head .muted{margin:6px auto 0;max-width:none;font-size:14px}
 .flags-field{margin:12px 0 0;font-size:14px;color:#e8eaed}
+
+/* V55 compact UI: eight panels in order, responsive grids, header logos in two symmetric cards and a visual logo
+   library dialog. Only layout and look; every id and flow stays the same. */
+.compact-ui{max-width:1320px}
+.compact-ui [hidden]{display:none!important}
+.compact-ui header{padding:4px 0 14px;margin-bottom:14px;gap:10px}
+.compact-ui .panel{padding:14px 16px;margin:0 0 14px;border:1px solid #3c4043;border-radius:12px;background:#1b1c1f}
+.compact-ui .panel>h2{margin:0 0 10px;font-size:16px;line-height:1.3;letter-spacing:.2px;color:#f1f3f4}
+.compact-ui .section-heading{margin:12px 0 6px}
+.compact-ui .section-heading h3{margin:0;font-size:14px;letter-spacing:.3px}
+.compact-ui .compact-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px 14px;align-items:end}
+.compact-ui .span-all,.compact-ui .compact-grid>p,.compact-ui .compact-grid>.preset-row,.compact-ui .compact-grid>.logo-field{grid-column:1/-1}
+.compact-ui .span-2{grid-column:span 2}
+.compact-ui .tournament-fields{padding:0;border:0;box-shadow:none;background:none}
+.compact-ui .tournament-fields label,.compact-ui .time-field{display:grid;gap:5px;font-size:12px;letter-spacing:.2px;color:#bdc1c6;min-width:0;align-content:start}
+.compact-ui .tournament-fields input,.compact-ui .tournament-fields select,.compact-ui .date-control,.compact-ui #time-picker-trigger{width:100%;height:40px;min-height:40px;min-width:0;box-sizing:border-box;border-radius:7px}
+.compact-ui .tournament-fields select{padding:0 10px;background:#292a2d;color:#f1f3f4;border:1px solid #3c4043;font:14px Arial,sans-serif}
+.compact-ui .tournament-fields .field-note,.compact-ui .field-note{font-size:12px;color:#9aa0a6;line-height:1.35;min-height:0}
+.compact-ui .field-note:empty,.compact-ui .compact-grid>p:empty{display:none}
+.compact-ui .preset-row{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;padding-bottom:10px;border-bottom:1px solid #3c4043}
+.compact-ui .preset-row label{flex:1 1 220px;max-width:360px}
+.compact-ui .preset-row button{min-height:40px}
+.compact-ui .preset-row .field-note{flex:1 1 100%}
+.compact-ui details{margin:10px 0;padding:10px 12px}
+.compact-ui #flight-completion{margin:0}
+.compact-ui .format-field{margin:0;max-width:none;gap:5px;font-size:12px}
+.compact-ui .format-field select{width:100%;min-height:40px;box-sizing:border-box}
+.compact-ui .flags-field{margin:0;min-height:40px;font-size:13px}
+.compact-ui .policy{display:flex;align-items:center;gap:10px;margin:0 0 4px}
+/* Header logos */
+.compact-ui .logo-button{display:flex;align-items:center;justify-content:center;min-height:36px;padding:6px 10px;border:1px solid #3c4043;border-radius:7px;background:#292a2d;color:#f1f3f4;font:600 12px Arial,sans-serif;letter-spacing:.3px;text-align:center;cursor:pointer;box-sizing:border-box}
+.compact-ui .logo-button:hover{border-color:#cc1428}
+.compact-ui .logo-button:focus-within{outline:2px solid #cc1428;outline-offset:2px}
+.compact-ui .header-logos{margin:0;padding:0;border:0}
+.compact-ui .slot-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center;margin:0}
+.compact-ui .logo-slot{display:grid;grid-template-columns:none;gap:8px;padding:12px;border:1px solid #3c4043;border-radius:10px;background:#202124;min-width:0}
+.compact-ui .slot-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;min-width:0}
+.compact-ui .logo-slot .slot-name{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#bdc1c6;opacity:1;white-space:nowrap}
+.compact-ui .slot-logo-name{font-size:13px;color:#f1f3f4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.compact-ui .slot-body{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;align-items:center}
+.compact-ui .logo-slot .logo-thumb{width:150px;height:90px;display:grid;place-items:center;border:1px solid #3c4043;border-radius:8px;background:#111113;overflow:hidden}
+.compact-ui .logo-slot .logo-thumb img{max-width:138px;max-height:78px;object-fit:contain}
+.compact-ui .slot-empty{font-size:12px;color:#9aa0a6}
+.compact-ui .slot-controls{display:grid;gap:6px;min-width:0}
+.compact-ui .slot-controls button,.compact-ui .slot-controls .logo-button{width:100%;min-height:36px;font-size:12px}
+.compact-ui .slot-size{display:flex;align-items:center;gap:8px;font-size:12px;color:#bdc1c6}
+.compact-ui .slot-size input{flex:1;min-width:0;accent-color:#cc1428}
+.compact-ui .slot-size output{min-width:44px;text-align:right;font-variant-numeric:tabular-nums;color:#f1f3f4;font-weight:700}
+.compact-ui #swap-logos{min-height:40px;padding:0 12px;white-space:nowrap}
+.compact-ui .library-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.compact-ui .library-bar button{min-height:36px}
+/* Logo library dialog */
+.logo-library-dialog{width:min(940px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:16px;border:1px solid #3c4043;border-radius:12px;background:#1b1c1f;color:#f1f3f4;box-sizing:border-box;overflow:auto}
+.logo-library-dialog::backdrop{background:#000000b3}
+.library-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.library-head h2{margin:0;font-size:18px}
+.library-tools{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 6px}
+.library-tools input{flex:1 1 220px;min-width:0;height:40px;padding:0 10px;border:1px solid #3c4043;border-radius:7px;background:#292a2d;color:#f1f3f4;font:14px Arial,sans-serif;box-sizing:border-box}
+.library-tools .logo-button{min-height:40px}
+.library-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-top:8px}
+.library-card{display:grid;gap:6px;padding:8px;border:1px solid #3c4043;border-radius:10px;background:#202124;min-width:0}
+.library-card.selected{border-color:#cc1428;box-shadow:0 0 0 1px #cc1428}
+.library-pick{display:grid;gap:6px;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.library-pick:focus-visible{outline:2px solid #cc1428;outline-offset:3px;border-radius:6px}
+.library-thumb{height:88px;display:grid;place-items:center;border-radius:6px;background:#111113;overflow:hidden}
+.library-thumb img{max-width:100%;max-height:80px;object-fit:contain}
+.library-card .library-name{font-size:13px;line-height:1.3;overflow-wrap:anywhere;white-space:normal}
+.library-badges{display:flex;flex-wrap:wrap;gap:4px;min-height:18px}
+.library-badge{padding:2px 7px;border-radius:999px;background:#cc1428;color:#fff;font:700 10px Arial,sans-serif;letter-spacing:.5px}
+.library-badge.check{background:#1e8e3e}
+.library-actions{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.library-actions button{min-height:32px;padding:0 6px;font-size:11px}
+.library-actions .danger{color:#ed8790;border-color:#63323a}
+/* Data, history and export */
+.compact-ui .upload-panel{padding:0;margin:0;border:0;background:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start}
+.compact-ui .upload-panel>div:first-child{margin:0}
+.compact-ui .upload-panel>div:first-child p{margin:0 0 6px}
+.compact-ui .upload-panel>.help-panel,.compact-ui .upload-panel>.file-box,.compact-ui .upload-panel>#undo-bar{margin:0}
+.compact-ui .metrics{margin:12px 0 8px;gap:10px}
+.compact-ui .metrics>div{min-height:0;padding:12px 16px}
+.compact-ui .metrics strong{font-size:clamp(22px,2.4vw,30px);margin-top:4px}
+.compact-ui .history-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px;align-items:start}
+.compact-ui .history-grid>details{margin:0}
+.compact-ui .advanced-settings .compact-grid{margin-top:10px}
+.compact-ui #panel-export .actions{margin:8px 0}
+.presentation #panel-history{display:none!important}
+@media(max-width:900px){.compact-ui .slot-row{grid-template-columns:1fr}.compact-ui #swap-logos{justify-self:center}}
+@media(max-width:700px){
+ .compact-ui{padding:10px}
+ .compact-ui .panel{padding:12px}
+ .compact-ui .compact-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+ .compact-ui .span-2{grid-column:1/-1}
+ .compact-ui .slot-body{grid-template-columns:112px minmax(0,1fr)}
+ .compact-ui .logo-slot .logo-thumb{width:112px;height:72px}
+ .compact-ui .logo-slot .logo-thumb img{max-width:102px;max-height:62px}
+ .compact-ui .metrics{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+ .compact-ui .metrics>div{padding:8px 10px}
+ .compact-ui .metrics strong{font-size:18px}
+ .compact-ui .metrics span{font-size:11px}
+ .library-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}
+ .logo-library-dialog{padding:12px}
+}
+@media(max-width:360px){.compact-ui .compact-grid{grid-template-columns:1fr}}
+.compact-ui .compact-grid{align-items:start}
+.compact-ui .background-grid,.compact-ui .format-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+@media(max-width:700px){.compact-ui .background-grid,.compact-ui .format-grid{grid-template-columns:1fr}}

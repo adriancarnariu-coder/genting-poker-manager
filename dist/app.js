@@ -631,6 +631,7 @@ function renderDesign(){
  for(const side of ['left','right']){const box=document.querySelector(`.logo-slot[data-slot="${side}"]`);if(!box)continue;const select=box.querySelector('.slot-source'),src=design[side].src,slot=currentSlots[side];
   const options=[['','No logo'],['genting','Genting Casino Stratford (built in)'],['tournament',brand?`Saved logo for “${tournamentName.value.trim()}”`:'Saved tournament logo (none for this name)'],...libIndex.map(e=>['lib:'+e.id,e.name])];
   select.replaceChildren(...options.map(([value,label])=>{const o=el('option',label);o.value=value;return o;}));select.value=options.some(([v])=>v===src)?src:'';
+  const nameBox=box.querySelector('.slot-logo-name');if(nameBox){nameBox.textContent=slot?(options.find(([v])=>v===src)?.[1]||'Saved logo'):'No logo';nameBox.title=nameBox.textContent;}
   const img=box.querySelector('.slot-thumb');img.hidden=!slot;if(slot)img.src=slot.thumb;else img.removeAttribute('src');box.querySelector('.slot-empty').hidden=!!slot;
   box.querySelector('.slot-remove').disabled=!src;const range=box.querySelector('.slot-scale');range.value=Math.round(design[side].scale*100);box.querySelector('.slot-scale-value').textContent=range.value+'%';}
  const source=$('#colour-source');if(source){source.value=design.source;$('#manual-colours').hidden=design.source!=='manual';
@@ -642,20 +643,51 @@ function renderDesign(){
   else if(pal)for(const [label,value] of [['Primary',pal.primary],['Secondary',pal.secondary],['Accent',pal.accent],['Background base',pal.base]]){const item=el('span','');item.className='swatch';const chip=el('span','');chip.className='chip';chip.style.background=value;item.append(chip,el('small',`${label} ${value}`));box.append(item);}}
  renderLibrary();
 }
+// V55 visual logo library: cards with the original thumbnail, name and LEFT / RIGHT badges, search, assign to either
+// side, rename, delete (with confirmation) and upload. Opened from a slot ("Select from library") a click assigns the
+// logo to that side at once; opened from LOGO LIBRARY it manages the logos. Uses the same IndexedDB library.
+let pickerSide=null;
 function renderLibrary(){
- const list=$('#library-list');if(!list)return;const q=($('#library-search')?.value||'').trim().toLowerCase(),items=libIndex.filter(e=>!q||e.name.toLowerCase().includes(q));
- list.replaceChildren(...items.map(entry=>{const row=el('div','');row.className='library-item';const img=document.createElement('img');img.alt=entry.name;const cached=libCache.get(entry.id);if(cached)img.src=cached.thumb||cached.url;else libDecoded(entry.id).then(d=>{if(d)img.src=d.thumb||d.url;}).catch(()=>{});
+ const list=$('#library-list');if(!list)return;
+ const count=$('#library-count');if(count)count.textContent=libIndex.length?`${libIndex.length} saved logo${libIndex.length===1?'':'s'} in this browser`:'No saved logos yet';
+ const hint=$('#library-hint');if(hint)hint.textContent=pickerSide?`Click a logo to use it as the ${pickerSide} logo.`:'Assign a saved logo to the left or right side, rename it or delete it.';
+ const q=($('#library-search')?.value||'').trim().toLowerCase();
+ const entries=[{src:'genting',name:'Genting Casino Stratford (built in)'},...(brand?[{src:'tournament',name:`Saved logo for “${tournamentName.value.trim()}”`}]:[]),...libIndex.map(e=>({src:'lib:'+e.id,name:e.name,id:e.id}))].filter(e=>!q||e.name.toLowerCase().includes(q));
+ list.replaceChildren(...entries.map(entry=>{
+  const card=el('div','');card.className='library-card';const used=['left','right'].filter(s=>design[s].src===entry.src);if(pickerSide&&used.includes(pickerSide))card.classList.add('selected');
+  const pick=document.createElement('button');pick.type='button';pick.className='library-pick';pick.setAttribute('aria-label',pickerSide?`Use ${entry.name} as the ${pickerSide} logo`:entry.name);
+  const thumb=el('span','');thumb.className='library-thumb';const img=document.createElement('img');img.alt='';thumb.append(img);
+  if(entry.src==='genting')img.src=logo.src;else if(entry.src==='tournament')img.src=brand?.thumb||brand?.url||'';
+  else{const cached=libCache.get(entry.id);if(cached)img.src=cached.thumb||cached.url;else libDecoded(entry.id).then(d=>{if(d)img.src=d.thumb||d.url;}).catch(()=>{});}
   const name=el('span',entry.name);name.className='library-name';
-  const rename=el('button','RENAME');rename.type='button';rename.onclick=async()=>{const next=prompt('Logo name:',entry.name);if(next===null||!next.trim())return;libIndex=libIndex.map(e=>e.id===entry.id?{...e,name:next.trim().slice(0,60)}:e);await logoStore('put',LIB_INDEX,libIndex);renderDesign();};
-  const useLeft=el('button','USE LEFT'),useRight=el('button','USE RIGHT');useLeft.type=useRight.type='button';useLeft.onclick=()=>setSlot('left','lib:'+entry.id);useRight.onclick=()=>setSlot('right','lib:'+entry.id);
-  row.append(img,name,useLeft,useRight,rename);return row;}));
- if(!items.length)list.append(el('p',libIndex.length?'No saved logo matches the search.':'No saved logos yet: upload a logo on the left or right.'));
+  const badges=el('span','');badges.className='library-badges';for(const s of used){const b=el('span',s==='left'?'LEFT':'RIGHT');b.className='library-badge'+(s===pickerSide?' check':'');badges.append(b);}
+  pick.append(thumb,name,badges);
+  pick.onclick=()=>{if(pickerSide)assignFromLibrary(pickerSide,entry);else card.querySelector('.assign-left')?.focus();};
+  const actions=el('div','');actions.className='library-actions';
+  const left=el('button','ASSIGN LEFT'),right=el('button','ASSIGN RIGHT');left.type=right.type='button';left.className='assign-left';
+  left.onclick=()=>assignFromLibrary('left',entry);right.onclick=()=>assignFromLibrary('right',entry);actions.append(left,right);
+  if(entry.id){const rename=el('button','RENAME');rename.type='button';rename.onclick=()=>renameLibraryLogo(entry);const del=el('button','DELETE');del.type='button';del.className='danger';del.onclick=()=>deleteLibraryLogo(entry);actions.append(rename,del);}
+  card.append(pick,actions);return card;}));
+ if(!entries.length)list.append(el('p',libIndex.length?'No saved logo matches the search.':'No saved logos yet. Upload a logo to start the library.'));
 }
+async function assignFromLibrary(side,entry){const wasPicker=!!pickerSide;if(wasPicker)closeLibrary();await setSlot(side,entry.src);const msg=`${entry.name} is now the ${side} logo.`;$('#slot-status').textContent=msg;$('#library-status').textContent=msg;}
+async function renameLibraryLogo(entry){const next=prompt('Logo name:',entry.name);if(next===null||!next.trim())return;const name=next.trim().slice(0,60);libIndex=libIndex.map(e=>e.id===entry.id?{...e,name}:e);await logoStore('put',LIB_INDEX,libIndex);$('#library-status').textContent=`Renamed to “${name}”.`;renderDesign();}
+async function deleteLibraryLogo(entry){
+ const used=['left','right'].filter(s=>design[s].src==='lib:'+entry.id);
+ if(!confirm(`Delete “${entry.name}” from the logo library in this browser?${used.length?` It is used as the ${used.join(' and ')} logo and will be removed there.`:''} Saved tournaments that use it will show no logo on that side. This cannot be undone.`))return;
+ libIndex=libIndex.filter(e=>e.id!==entry.id);await logoStore('put',LIB_INDEX,libIndex);await logoStore('delete',libItemKey(entry.id));
+ const cached=libCache.get(entry.id);if(cached?.url)URL.revokeObjectURL(cached.url);libCache.delete(entry.id);
+ for(const s of used)design[s].src='';$('#library-status').textContent=`“${entry.name}” deleted from the library.`;await designChanged();
+}
+function openLibrary(side=null){pickerSide=side;const d=$('#logo-library');$('#library-title').textContent=side?`Select the ${side} logo`:'Logo library';$('#library-search').value='';$('#library-status').textContent='';renderLibrary();
+ if(typeof d.showModal==='function'){if(!d.open)d.showModal();}else d.setAttribute('open','');setTimeout(()=>$('#library-search').focus(),0);}
+function closeLibrary(){const d=$('#logo-library');pickerSide=null;if(d?.open){if(typeof d.close==='function')d.close();else d.removeAttribute('open');}}
 async function designChanged(){saveTournamentDetails();await refreshSlots();refreshPreview();}
 async function setSlot(side,src){design[side].src=src;$('#slot-status').textContent='';await designChanged();}
 for(const side of ['left','right']){const box=document.querySelector(`.logo-slot[data-slot="${side}"]`);if(!box)continue;
  box.querySelector('.slot-source').onchange=e=>setSlot(side,e.target.value);
  box.querySelector('.slot-remove').onclick=()=>setSlot(side,'');
+ box.querySelector('.slot-pick').onclick=()=>openLibrary(side);
  box.querySelector('.slot-scale').oninput=e=>{design[side].scale=Number(e.target.value)/100;box.querySelector('.slot-scale-value').textContent=e.target.value+'%';};
  box.querySelector('.slot-scale').onchange=e=>{design[side].scale=Number(e.target.value)/100;designChanged();};
  box.querySelector('.slot-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;$('#slot-status').textContent='Saving logo…';
@@ -663,6 +695,12 @@ for(const side of ['left','right']){const box=document.querySelector(`.logo-slot
   catch(error){$('#slot-status').textContent=`${file.name}: ${error.message}`;}};}
 $('#swap-logos').onclick=()=>{[design.left,design.right]=[design.right,design.left];designChanged();};
 $('#library-search').oninput=renderLibrary;
+$('#open-library').onclick=()=>openLibrary(null);$('#close-library').onclick=closeLibrary;$('#logo-library').addEventListener('close',()=>{pickerSide=null;});
+$('#library-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;const side=pickerSide;$('#library-status').textContent='Saving logo…';
+ try{const r=await addToLibrary(file);await loadLibrary();const name=libIndex.find(x=>x.id===r.id)?.name||r.name;
+  if(side){closeLibrary();await setSlot(side,'lib:'+r.id);$('#slot-status').textContent=r.existed?`${file.name} is already in the library (“${name}”); it is now the ${side} logo.`:`${file.name} saved in the library and used as the ${side} logo.`;}
+  else{$('#library-status').textContent=r.existed?`${file.name} is already in the library as “${name}”.`:`${file.name} saved in the library as “${name}”.`;renderLibrary();}}
+ catch(error){$('#library-status').textContent=`${file.name}: ${error.message}`;}};
 $('#colour-source').onchange=e=>{design.source=e.target.value;designChanged();};
 for(const key of ['primary','secondary']){
  $('#manual-'+key).oninput=e=>{design.manual[key]=e.target.value.toUpperCase();$('#manual-'+key+'-hex').value=design.manual[key];};

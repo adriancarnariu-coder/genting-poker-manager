@@ -1,7 +1,7 @@
 # AGENTS.md - Day 2 Leaderboard (Genting Poker Manager)
 
 Instructions for coding agents (Codex, Claude Code and others) working in this repository.
-Read this file first, then `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
+Read this file first, then `docs/HANDOVER.md` (current progress and the step-by-step commit procedure) and `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
 
 ## Owner and communication
 
@@ -16,7 +16,7 @@ Read this file first, then `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
 |---|---|
 | Working branch | `claude/v53-nov30-local` |
 | Open pull request | #12 into `test/v49-netlify` - **leave it open, do not merge** |
-| App version in `dist/` | V54 · `2026.12.01-1303-c33a8d7033` (development) |
+| App version in `dist/` | V55 · `2026.12.01-1647-819ea3d902` (development: compact UI and visual logo library on top of V54) |
 | Live site | https://genting-poker-manager-adrian.netlify.app (private Netlify site, production deploy `6b0de14a3226bc2c41150ef7`, 2026-11-30 20:49 UTC) |
 | Netlify and GitHub | **Not connected.** The live site was uploaded manually from Adrian's laptop. Pushing to GitHub does not change the site. |
 
@@ -82,7 +82,9 @@ The V54 working branch adds optional official Seat Draw and the Full Leaderboard
    npm test
    node scripts/verify-build.mjs
    ```
-   Expected today: 170 tests, 164 pass, 6 skipped (real fixtures), 0 fail; verify-build reports 282 assets.
+   Expected today: 173 tests, 167 pass, 6 skipped (real fixtures), 0 fail; verify-build reports 282 assets.
+   After each coherent step follow the procedure in `docs/HANDOVER.md`: update it (done, in progress, test state,
+   next step, anything UNTESTED marked), then commit and push the working branch.
 4. Check visual changes on real JPEG renders with invented players (Post, Story, Full leaderboard; 1, 12, 20, 21, 29,
    153 players; a long name; a player without a flag; with and without a big blind). Measure alignment in pixels when
    asked for "perfectly centred".

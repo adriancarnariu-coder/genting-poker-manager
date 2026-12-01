@@ -6,8 +6,8 @@
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "cfc5c633d2ca0616c68e3ea8d63f5313f2d0e89b7616cdeddb9152013c350467",
-      "bytes": 85265,
+      "sha256": "f5bb895ec11a0be2d2544d44d75f107b413cc75edfa7ed98cb359d58a3e3436c",
+      "bytes": 90316,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
@@ -1915,8 +1915,8 @@
     },
     {
       "path": "dist/theme.css",
-      "sha256": "68750dc1fb36ace58bbca5c0680074549646812262ad6a6a503c68022d87484d",
-      "bytes": 17981,
+      "sha256": "59513c8a687ad1206ed19d8ac80c309adbc0fd04b79c63a5a75badbc8b49a194",
+      "bytes": 27032,
       "localDeploymentAssetSha256": "d2fea6e59b69dc826199b286afac3da58c9544e737b5a833e0379f21cfbc9843",
       "lineEndingsOnly": false
     },
@@ -1953,14 +1953,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "e423aaea5d518a9e4c81d41c671c6ad86661d283331887df1bfde6ffd3ee746c",
+      "sha256": "64c4b41377fadb8b47b5d37d3f2da4f84a5170ceb4871f25f4d7ca363ab5250a",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "ba3c7a1954815b9f59c07124b138d1ae4e4141fa5e60978cb0ac91e11036db78",
+      "sha256": "7a911943aa6811809708f7388710cb1689754fd15e4aa457257dc9d866d519d6",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
@@ -2470,6 +2470,16 @@
       "description": "V55 work in progress (UNTESTED): index.html reorganised into eight sections, all ids kept.",
       "files": [
         "dist/index.html"
+      ]
+    },
+    {
+      "version": "V55 compact UI",
+      "description": "V55 compact UI and visual logo library (tested): eight panels, two symmetric logo cards, library dialog with assign, rename, delete and upload; version stamped 2026.12.01-1647-819ea3d902. model.js unchanged.",
+      "files": [
+        "dist/app.js",
+        "dist/theme.css",
+        "dist/version.js",
+        "dist/version.json"
       ]
     }
   ]

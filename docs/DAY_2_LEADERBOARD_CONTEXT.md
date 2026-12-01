@@ -23,6 +23,20 @@ Punct de pornire pentru Codex si alti asistenti. Reguli de lucru: `AGENTS.md` (i
   a cazinoului pentru combinatia initiale, masa, loc si chips trebuie confirmata inainte de publicarea locurilor.
 - Test offline: checkout sau arhiva V54 separata, `node server.mjs`, http://127.0.0.1:3001. Foloseste date sintetice.
 
+## V55 pe branch-ul de lucru (1 decembrie 2026) - interfata compacta si biblioteca de logouri
+
+- Versiune locala `2026.12.01-1647-819ea3d902`, nepublicata; productia Netlify ramane V53.
+- Pagina in 8 sectiuni: 1 Tournament information, 2 Header logos, 3 Background Studio, 4 Tournament data & flight
+  management, 5 Official Seat Draw (optional), 6 Poster type & format, 7 Preview & export, 8 History & advanced
+  settings. Toate id-urile V54 pastrate; posterele si calculele neschimbate (`model.js` neatins).
+- Header logos: doua carduri simetrice (preview, nume, SELECT FROM LIBRARY, UPLOAD NEW LOGO, REMOVE LOGO, marime %),
+  SWAP LOGOS. Biblioteca vizuala (dialog inchis implicit): carduri cu thumbnail, cautare, ASSIGN LEFT / RIGHT, RENAME,
+  DELETE cu confirmare, UPLOAD NEW LOGO; aceeasi stocare IndexedDB ca in V54, duplicate detectate dupa SHA-256.
+- Limite: logourile raman in browserul si la adresa unde au fost incarcate (nu se muta intre browsere, dispozitive
+  sau adrese diferite; backup-ul de sesiune nu contine fisierele logo).
+- Progres, teste si procedura de commit: `docs/HANDOVER.md`. Capturi Before / After: `docs/screenshots/v55/`.
+- Test local: `Desktop\Genting Poker Manager V55 TEST` -> `Start V55 TEST.bat` -> http://127.0.0.1:3005.
+
 ## V53 in productie si punctul de restaurare (istoric)
 
 | Ce | Valoare |

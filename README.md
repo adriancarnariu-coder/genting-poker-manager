@@ -10,7 +10,7 @@ Coding agents: read [`AGENTS.md`](AGENTS.md) first, then [`docs/DAY_2_LEADERBOAR
 
 | What | Value |
 |---|---|
-| App version in `dist/` | V54 · `2026.12.01-1303-c33a8d7033` |
+| App version in `dist/` | V55 · `2026.12.01-1647-819ea3d902` (compact interface and visual logo library; see `docs/HANDOVER.md`) |
 | Branch | `claude/v53-nov30-local` (pull request #12 into `test/v49-netlify`, open, not merged) |
 | Live site | https://genting-poker-manager-adrian.netlify.app (private V53, manual deploy of 2026-11-30 20:49 UTC) |
 
@@ -61,7 +61,7 @@ Node >= 22.12 (CI uses 24).
 
 ```
 npm ci
-npm test                       # 170 tests: 164 pass, 6 skipped (need private real workbooks)
+npm test                       # 173 tests: 167 pass, 6 skipped (need private real workbooks)
 node scripts/verify-build.mjs  # every dist/ file must match docs/version49-manifest.json
 npm run build                  # verify-build + compile the authentication functions
 npm start                      # local server for regression checks only - UNPROTECTED, never expose it
