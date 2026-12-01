@@ -1,4 +1,6 @@
 import {fitInZone,displayDate} from './branding.js';
+import {resolveCountry,flagCode,drawFlagImage,ISO_COUNTRIES} from './countries.js';
+export {resolveCountry,flagCode};
 export const COLUMNS=['RANK','PLAYER NAME','NATIONALITY','QUALIFIED FROM','CHIP COUNT'];
 export const JPEG_COLUMNS=['RANK','PLAYER NAME','QUALIFIED FROM','CHIP COUNT'];
 export const text=v=>String(v??'').trim();
@@ -12,7 +14,15 @@ export function normalizeFlight(value){return text(value).toUpperCase().match(/^
 export function flightCount(value){const s=text(value);return /^[1-8]$/.test(s)?Number(s):0;}
 // Flights of the event that have no qualified player yet, e.g. ['F','G','H'].
 export function flightsToPlay(total,rows=[]){const played=new Set(rows.map(r=>normalizeFlight(r.flight)).filter(Boolean));return [...FLIGHT_LETTERS.slice(0,total)].filter(letter=>!played.has(letter));}
-export function qualifiedFrom(value){const letter=normalizeFlight(value);return letter?`Day 1${letter}`:'—';}
+// Tournament structure: 'single' (one Day 1, no flight column anywhere) or 'multiple' (flight column shown).
+// Code that does not pass a structure keeps the multi-flight behaviour.
+export const isSingleFlight=t=>t?.structure==='single';
+export function tournamentStructure(t={}){return t.structure==='single'||t.structure==='multiple'?t.structure:(flightCount(t.flights)>1?'multiple':'single');}
+const forStructure=t=>isSingleFlight(t)?{...t,flights:''}:t;
+// Flight label: "Day 1A" for the A-H flights; otherwise the flight name exactly as in the file (e.g. "Turbo Flight").
+export function qualifiedFrom(value){const letter=normalizeFlight(value);if(letter)return `Day 1${letter}`;const custom=text(value).replace(/\s+/g,' ').slice(0,40);return custom||'—';}
+// Short label for the 1080 formats: "1A" for A-H flights, the custom name otherwise.
+export function flightShort(value){const letter=normalizeFlight(value);if(letter)return '1'+letter;const label=qualifiedFrom(value);return label==='—'?'':label;}
 export const flightValue=r=>r.originalFlight??r.flight;
 const consentMeaning=v=>nameConsent(v)?'yes':['N','NO'].includes(text(v).toUpperCase())?'no':'unknown';
 export function consentData(sources){
@@ -63,7 +73,7 @@ export function parseWorkbook(XLSX,bytes,filename){
   for(let i=0;i<Math.min(rows.length,40);i++){const headers=rows[i].map(norm);const map=Object.fromEntries(Object.entries(aliases).map(([k,values])=>[k,headers.flatMap((v,j)=>values.includes(v)?[j]:[])]));if((map.name.length||map.first.length&&map.last.length)&&map.chips.length){h=i;m=map;break;}}
   if(h<0)throw Error(`Worksheet ${sheetName}: Forename + Surname (or Player Name) and ChipCount are required.`);
   for(const field of ['first','last','name','flight','chips','status','qualified'])if(m[field].length>1)throw Error(`Worksheet ${sheetName}: ambiguous columns for ${field}.`);
-  if(!m.flight.length)throw Error(`Worksheet ${sheetName}: the FlightName, Flight or FLT column is missing.`);
+  // The flight column is optional: single-flight events often have none. Multiple flights are checked before export.
   const get=(row,k)=>k==='id'?row[m.id[0]]:m[k].length===1?row[m[k][0]]:undefined;
   rows.slice(h+1).forEach((row,index)=>{if(!row.some(v=>text(v)))return;
    const first=String(get(row,'first')??''),last=String(get(row,'last')??''),originalName=m.name.length===1?String(get(row,'name')??''):[text(first),text(last)].filter(Boolean).join(' ');
@@ -77,7 +87,8 @@ export function parseWorkbook(XLSX,bytes,filename){
  }
  if(!records.length)throw Error('The file contains no player records.');return records;
 }
-export const invalidRecords=records=>{const dropped=droppedKeys(records);return records.filter(r=>r.qualified&&!dropped.has(r.key)&&(!text(r.originalName)||r.chips===null||r.chips<=0||!normalizeFlight(flightValue(r))));};
+// Multiple flights: every player needs a flight (A-H or a custom name). Single flight: the flight is not used.
+export const invalidRecords=(records,t={})=>{const dropped=droppedKeys(records),single=isSingleFlight(t);return records.filter(r=>r.qualified&&!dropped.has(r.key)&&(!text(r.originalName)||r.chips===null||r.chips<=0||!single&&qualifiedFrom(flightValue(r))==='—'));};
 // V51 ties: equal stacks share the same place (e.g. 1, 2, 3, 3, 5) and are listed alphabetically by name,
 // so the order never depends on which file was imported first. Staff and public views use the same order.
 function ranked(records){const dropped=droppedKeys(records);const list=records.filter(r=>r.qualified&&!dropped.has(r.key)).sort((a,b)=>(b.chips??-1)-(a.chips??-1)||text(a.originalName).localeCompare(text(b.originalName),'en-GB',{sensitivity:'base'})||String(a.key??'').localeCompare(String(b.key??'')));let rank=0;return list.map((r,i)=>{if(i===0||r.chips!==list[i-1].chips||r.chips===null)rank=i+1;return {r,rank};});}
@@ -96,7 +107,7 @@ export function staffRows(records){return ranked(records).map(({r,rank})=>({rank
 export function filterRows(rows,{name='',nationality='',flight='',chipCount=''}={}){
  const n=text(name).toLocaleLowerCase(),nation=text(nationality).toLocaleLowerCase(),flightQuery=text(flight),f=normalizeFlight(flightQuery),query=text(chipCount),prefix=query.replace(/[, \u00a0]/g,'');
  if(query&&(!/^[\d, \u00a0]+$/.test(query)||!/^\d+$/.test(prefix)))return {rows:[],error:'Use only digits, commas or spaces for chip count.'};
- return {rows:rows.filter(r=>(!n||r.name.toLocaleLowerCase().includes(n))&&(!nation||text(r.nationality).toLocaleLowerCase().includes(nation))&&(!flightQuery||f!==null&&normalizeFlight(r.flight)===f)&&(!prefix||r.chips!==null&&String(r.chips).startsWith(prefix))),error:''};
+ return {rows:rows.filter(r=>(!n||r.name.toLocaleLowerCase().includes(n))&&(!nation||text(r.nationality).toLocaleLowerCase().includes(nation))&&(!flightQuery||(f!==null?normalizeFlight(r.flight)===f:text(r.flight).toLocaleLowerCase().includes(flightQuery.toLocaleLowerCase())))&&(!prefix||r.chips!==null&&String(r.chips).startsWith(prefix))),error:''};
 }
 // Duplicate review: overlapping Player ID / name matches form one group. A staff decision is
 // stored on each record with the exact group membership, so any later file change re-opens review.
@@ -142,7 +153,7 @@ export const COLUMN_MAX=20,PAGE_MAX=40;
 // Full pages of 40 in rank order (120 -> 40 + 40 + 40, 50 -> 40 + 10). Designed for up to 160 players (4 pages);
 // more players still export, on further pages of 40, so nobody is ever left out.
 export const PLANNED_MAX=160;
-export function leaderboardPages(rows){const out=[];for(let i=0;i<rows.length;i+=PAGE_MAX)out.push(rows.slice(i,i+PAGE_MAX));return out;}
+export function leaderboardPages(rows){const out=[];let i=0;for(const size of pageSizes(rows.length,PAGE_MAX)){out.push(rows.slice(i,i+size));i+=size;}return out;}
 export function layout(n){const sections=n<=COLUMN_MAX?1:n<=PAGE_MAX?2:3;return {sections,rows:Math.ceil(n/sections),width:sections*1200+80,height:245+Math.ceil(n/sections)*58};}
 export function validTournamentTime(value){return !value||/^([01]\d|2[0-3])[.:][0-5]\d$/.test(value);}
 export function formatTournamentTime(value){const time=String(value??'');return validTournamentTime(time)?time.replace('.',':'):time;}
@@ -180,7 +191,9 @@ export const BB_STYLE={colour:'#AEB3B9',scale:.85};
 // V51 header text shared by every format: "<name> · Day 2", the date line, then "N qualified · £X prize pool".
 export function headerText(tournament={},all=[],page){
  const name=text(tournament.name),total=page?.totalPlayers??all.length,pool=prizePool(tournament.prizePool);
- const title=name?name+' · Day 2':'Day 2 Leaderboard';
+ // Tournament day (default "Day 2") and flight name are separate: the flight name is shown only for multiple flights.
+ const day=text(tournament.day).slice(0,30)||'Day 2',flightName=isSingleFlight(tournament)?'':text(tournament.flightName).slice(0,40);
+ const title=name?name+' · '+day:day+' Leaderboard';
  const info=[displayDate(text(tournament.date)),formatTournamentTime(tournament.time)].filter(Boolean).join(' · ');
  const flightTotal=flightCount(tournament.flights),toPlay=flightsToPlay(flightTotal,all);
  const span=letters=>{const out=[];for(let i=0;i<letters.length;){let j=i;while(j+1<letters.length&&letters[j+1].charCodeAt(0)===letters[j].charCodeAt(0)+1)j++;out.push(j-i>=2?'1'+letters[i]+'–1'+letters[j]:letters.slice(i,j+1).map(l=>'1'+l).join(', '));i=j+1;}return out.join(', ');};
@@ -188,11 +201,12 @@ export function headerText(tournament={},all=[],page){
  // the nearest whole percent; no percent without a guarantee). Guarantee only: "£100,000 GTD".
  const gtd=prizePool(tournament.gtd),amount=v=>Number(String(v??'').replace(/[£,\s]/g,'')),gtdValue=gtd?amount(tournament.gtd):0;
  // Every flight played: the counts are final ("Final prize pool", "All flights complete", FINAL CHIP COUNTS).
- const final=!!flightTotal&&!toPlay.length;
+ // Single flight: there is nothing left to play, so the prize pool is final at once (gold, no Pending mark).
+ const single=isSingleFlight(tournament),final=single||!!flightTotal&&!toPlay.length;
  const prizeLine=pool?[{text:pool+' collected',highlight:true},...(gtdValue>0?[{text:Math.round(amount(tournament.prizePool)/gtdValue*100)+'% of GTD',colour:'#C5C8CE'}]:[])]:gtdValue>0?[{text:gtd+' GTD',colour:'#C5C8CE'}]:[];
  // Players line: "29 qualified · 1C–1H left" (flights only while some are still to play).
  const flights=flightTotal&&toPlay.length?[{text:span(toPlay)+' left'}]:[];
- const sub=[{text:total+' qualified'},...flights,...(final?[{text:'All flights complete'}]:[])];
+ const sub=[{text:total+' qualified'},...flights,...(final&&!single?[{text:'All flights complete'}]:[])];
  // Optional Day 2 start as typed, e.g. "Sat 29 Nov · 12:00": by the page label on a single page, else on the last line.
  const day2Start=text(tournament.day2Start).slice(0,40),day2OnLine=!!day2Start&&page?.total>1;
  // Optional line: first prize and min cash, e.g. "1st place £4,015 · min cash £150".
@@ -201,10 +215,10 @@ export function headerText(tournament={},all=[],page){
  // Starting BB sits above the table, next to the chip counts label (startBB), not in the header lines.
  const extra=[...(day2OnLine?[{text:'Day 2 starts '+day2Start}]:[]),...(first?[{text:'1st place '+first,highlight:true}]:[]),...(minCash?[{text:'min cash '+minCash}]:[])];
  const lines=[prizeLine,sub,extra].filter(line=>line.length);
- return {name,title,info,prizeLine,sub,extra,flights,final,day2Start,startBB,lines,pageShort:page?.total>1?page.number+'/'+page.total:'',pageLabel:page?.total>1?page.number+' / '+page.total:''};
+ return {name,day,flightName,title,info,prizeLine,sub,extra,flights,final,day2Start,startBB,lines,pageShort:page?.total>1?page.number+'/'+page.total:'',pageLabel:page?.total>1?page.number+' / '+page.total:''};
 }
 // When "<name> · Day 2" does not fit on one line, "Day 2" gets its own line (never a dangling " ·").
-function titleLines(c,head,width){const lines=wrapTournamentName(c,head.title,width);return lines.length<2||!head.name?lines:[...wrapTournamentName(c,head.name,width),'Day 2'];}
+function titleLines(c,head,width){const lines=wrapTournamentName(c,head.title,width);return lines.length<2||!head.name?lines:[...wrapTournamentName(c,head.name,width),head.day||'Day 2'];}
 function drawSegments(c,segments,cx,y,font,max){
  c.font=font;c.letterSpacing='0px';c.textBaseline='middle';c.textAlign='left';
  const parts=[];segments.forEach((s,i)=>{if(i)parts.push({text:'  ·  ',colour:'#9AA0A6'});parts.push({text:s.text,colour:s.colour||(s.highlight?LEADER.text:'#E8EAED')});});
@@ -219,6 +233,16 @@ export function shortChips(n){if(!Number.isFinite(n))return '';const trim=(v,d)=
 // (matched to the tournament logo); page and rowB are not used for it.
 export const BPS_PALETTE={page:'#11100E',rowB:'#1B1813',ivory:'#F4F0E7',gold:'#D6B46D',grey:'#BCB4A6',dim:'#8E8678',rule:'#7B6237'};
 export const DAY_GOLD=BPS_PALETTE.gold;
+// The BPS text colours re-tinted with the logo's hue (same lightness and saturation as BPS), so every tournament gets
+// the same look as BPS in its own colour. A black/white/grey logo gets the same palette in neutral greys.
+function hexHsl(hex){const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255),max=Math.max(r,g,b),min=Math.min(r,g,b),l=(max+min)/2,d=max-min;let h=0;if(d)h=(max===r?((g-b)/d)%6:max===g?(b-r)/d+2:(r-g)/d+4)*60;return [(h+360)%360,d?d/(1-Math.abs(2*l-1)):0,l];}
+function hslHex(h,s,l){const a=s*Math.min(l,1-l),f=n=>{const k=(n+h/30)%12;return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0');};return '#'+f(0)+f(8)+f(4);}
+export function logoTextPalette(palette){
+ if(!palette)return BPS_PALETTE;
+ const tinted=Object.fromEntries(Object.entries(BPS_PALETTE).map(([name,hex])=>{const [,s,l]=hexHsl(hex);return [name,hslHex(palette.hue,palette.neutral?0:s,l)];}));
+ // Neutral logo: the accent (chip leader, DAY 2, prize pool) is pure white over slightly softer text, so it still stands out.
+ return palette.neutral?{...tinted,gold:'#ffffff',ivory:'#d8d8d8'}:tinted;
+}
 export const BAND_GAP=40,TABLE_EDGE='#5F6368';
 // V51: with only a few players the responsible gambling band is drawn smaller (64% at 1 player, full size from 10),
 // so it does not dominate a short leaderboard.
@@ -230,6 +254,7 @@ const CAP=.52,DESC=.45;
 // V51 checks before export: plain-language warnings shown above GENERATE. They never block the export.
 const money=v=>{const s=String(v??'').replace(/[£,\s]/g,'');return /^\d{1,9}(\.\d{1,2})?$/.test(s)?Number(s):null;};
 export function exportChecks(t={},rows=[]){
+ t=forStructure(t);
  const out=[],n=rows.length,typed=v=>String(v??'').trim()!=='',paid=placesPaid(t.paid),bb=bigBlind(t.bb),pool=money(t.prizePool),first=money(t.firstPrize),min=money(t.minCash);
  if(!text(t.name))out.push('No tournament name: the title will read "Day 2 Leaderboard".');
  if(!text(t.date))out.push('No date: the date line will be left out.');
@@ -251,41 +276,32 @@ export function dayIndex(date){const s=String(date??'');if(!/^\d{4}-\d{2}-\d{2}$
 export function dayTheme(palette,date){
  if(!palette)return null;
  const h=palette.hue,s=Math.round(Math.min(palette.sat,.45)*100),hsl=(l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`,day=dayIndex(date);
+ // Two colour sources (both logos, or manual primary + secondary): the gradients run from the first hue to the second.
+ const h2=Number.isFinite(palette.hue2)?palette.hue2:h,s2=Number.isFinite(palette.sat2)?Math.round(Math.min(palette.sat2,.45)*100):s,hsl2=(l,a=1)=>`hsla(${h2},${s2}%,${l}%,${a})`;
  const [ar,ag,ab]=palette.accent,accent=a=>`rgba(${ar},${ag},${ab},${a})`;
+ // Both logos: the frame takes the second logo's colour (the gradient already runs from the first hue to the second).
+ const [fr,fg,fb]=palette.accent2||palette.accent,frame=a=>`rgba(${fr},${fg},${fb},${a})`;
  const linear=(c,x0,y0,x1,y1,stops)=>{const g=c.createLinearGradient(x0,y0,x1,y1);stops.forEach(([o,col])=>g.addColorStop(o,col));return g;};
  const radial=(c,x,y,r,stops)=>{const g=c.createRadialGradient(x,y,0,x,y,r);stops.forEach(([o,col])=>g.addColorStop(o,col));return g;};
  const variants=[
   (c,w,H)=>hsl(8),
-  (c,w,H)=>linear(c,0,0,0,H,[[0,hsl(13)],[1,hsl(5)]]),
-  (c,w,H)=>linear(c,0,0,w,H,[[0,hsl(5)],[1,hsl(14)]]),
-  (c,w,H)=>radial(c,w/2,0,Math.max(w,H)*.9,[[0,hsl(16)],[1,hsl(5)]]),
-  (c,w,H)=>radial(c,w/2,H/2,Math.max(w,H)*.75,[[0,hsl(13)],[1,hsl(4)]]),
-  (c,w,H)=>linear(c,0,0,w,0,[[0,hsl(5)],[.5,hsl(13)],[1,hsl(5)]]),
-  (c,w,H)=>radial(c,w/2,H,Math.max(w,H)*.9,[[0,hsl(15)],[1,hsl(5)]])
+  (c,w,H)=>linear(c,0,0,0,H,[[0,hsl(13)],[1,hsl2(5)]]),
+  (c,w,H)=>linear(c,0,0,w,H,[[0,hsl(5)],[1,hsl2(14)]]),
+  (c,w,H)=>radial(c,w/2,0,Math.max(w,H)*.9,[[0,hsl(16)],[1,hsl2(5)]]),
+  (c,w,H)=>radial(c,w/2,H/2,Math.max(w,H)*.75,[[0,hsl(13)],[1,hsl2(4)]]),
+  (c,w,H)=>linear(c,0,0,w,0,[[0,hsl(5)],[.5,hsl2(13)],[1,hsl(5)]]),
+  (c,w,H)=>radial(c,w/2,H,Math.max(w,H)*.9,[[0,hsl(15)],[1,hsl2(5)]])
  ];
- return {day,dayName:DAY_NAMES[day],base:hsl(5),rowA:'rgba(0,0,0,0)',rowB:accent(.07),paint(c,w,H){c.fillStyle=variants[day](c,w,H);c.fillRect(0,0,w,H);c.fillStyle=accent(.55);c.fillRect(0,0,w,3);c.fillRect(0,H-3,w,3);c.fillRect(0,0,3,H);c.fillRect(w-3,0,3,H);}};
+ return {day,dayName:DAY_NAMES[day],text:logoTextPalette(palette),base:hsl(5),rowA:'rgba(0,0,0,0)',rowB:accent(.07),paint(c,w,H){c.fillStyle=variants[day](c,w,H);c.fillRect(0,0,w,H);c.fillStyle=frame(.55);c.fillRect(0,0,w,3);c.fillRect(0,H-3,w,3);c.fillRect(0,0,3,H);c.fillRect(w-3,0,3,H);}};
 }
-// V51 country flags next to names. Countries come from the Excel nationality column and are shown only when the
-// player gave GDPR consent (same rule as the full name). Flags are drawn here (no emoji, no downloaded images) in a
-// simplified form that stays recognisable at small sizes. Unknown countries show a small grey code tag.
-const COUNTRY_ALIASES={
- GB:['british','united kingdom','uk','gb','gbr','great britain','england','english','scotland','scottish','wales','welsh','northern ireland','britain'],
- IE:['ireland','irish','ie','irl','republic of ireland'],RO:['romania','romanian','ro','rou','rom'],CN:['china','chinese','cn','chn'],IN:['india','indian','in','ind'],
- AU:['australia','australian','au','aus'],JM:['jamaica','jamaican','jm','jam'],IR:['iran','iranian','ir','irn','persian'],VN:['vietnam','viet nam','vietnamese','vn','vnm'],
- MY:['malaysia','malaysian','my','mys'],PL:['poland','polish','pl','pol'],UA:['ukraine','ukrainian','ua','ukr'],BR:['brazil','brazilian','br','bra'],TR:['turkey','turkiye','turkish','tr','tur'],
- MX:['mexico','mexican','mx','mex'],SK:['slovakia','slovak','sk','svk'],TW:['taiwan','taiwanese','tw','twn'],NL:['netherlands','dutch','holland','nl','nld'],HK:['hong kong','hk','hkg'],
- IL:['israel','israeli','il','isr'],LV:['latvia','latvian','lv','lva'],MT:['malta','maltese','mt','mlt'],PT:['portugal','portuguese','pt','prt'],KN:['saint kitts and nevis','st kitts and nevis','kn','kna'],
- NO:['norway','norwegian','no','nor'],GE:['georgia','georgian','ge','geo'],IT:['italy','italian','it','ita'],NG:['nigeria','nigerian','ng','nga'],ES:['spain','spanish','es','esp'],FI:['finland','finnish','fi','fin'],
- FR:['france','french','fr','fra'],DE:['germany','german','de','deu','ger'],BE:['belgium','belgian','be','bel'],AT:['austria','austrian','at','aut'],CH:['switzerland','swiss','ch','che'],
- SE:['sweden','swedish','se','swe'],DK:['denmark','danish','dk','dnk'],HU:['hungary','hungarian','hu','hun'],BG:['bulgaria','bulgarian','bg','bgr'],LT:['lithuania','lithuanian','lt','ltu'],
- EE:['estonia','estonian','ee','est'],GR:['greece','greek','gr','grc'],US:['united states','united states of america','usa','us','american'],CA:['canada','canadian','ca','can'],
- NZ:['new zealand','nz','nzl'],JP:['japan','japanese','jp','jpn'],KR:['south korea','korea','korean','kr','kor'],TH:['thailand','thai','th','tha'],PK:['pakistan','pakistani','pk','pak'],
- BD:['bangladesh','bangladeshi','bd','bgd'],CZ:['czech republic','czechia','czech','cz','cze'],RU:['russia','russian','ru','rus'],CY:['cyprus','cypriot','cy','cyp'],AL:['albania','albanian','al','alb']
-};
-const COUNTRY_LOOKUP=new Map(Object.entries(COUNTRY_ALIASES).flatMap(([code,names])=>names.map(n=>[n,code])));
-export function countryCode(value){const v=text(value).toLocaleLowerCase().replace(/[._]/g,' ').replace(/\s+/g,' ').trim();if(!v||v==='—')return '';return COUNTRY_LOOKUP.get(v)||'';}
-export const FLAG_CODES=Object.keys(COUNTRY_ALIASES);
+// Country flags next to names. Countries come only from the Excel nationality column (never from GDPR). They are
+// shown on the JPEG when the player gave GDPR consent (same existing rule as the full name). Recognition uses the local
+// ISO 3166-1 register in countries.js (exact normalised matches, no guessing) and the SVG flags in flags/.
+// The simplified drawings in drawFlag() remain only as a fallback when an SVG cannot be loaded.
+export function countryCode(value){const r=resolveCountry(value);return r.status==='recognised'?r.code:'';}
+export const FLAG_CODES=ISO_COUNTRIES.map(e=>e.code);
 export function drawFlag(c,code,x,y,w,h,outline=true){
+ if(drawFlagImage(c,code,x,y,w,h)){if(outline){c.fillStyle='rgba(255,255,255,0.35)';c.fillRect(x,y,w,1);c.fillRect(x,y+h-1,w,1);c.fillRect(x,y,1,h);c.fillRect(x+w-1,y,1,h);}return;}
  const R=(col,x0=0,y0=0,w0=1,h0=1)=>{c.fillStyle=col;c.fillRect(x+x0*w,y+y0*h,w0*w,h0*h);};
  const H=(cols,ws=cols.map(()=>1))=>{const t=ws.reduce((a,b)=>a+b,0);let o=0;cols.forEach((col,i)=>{R(col,0,o/t,1,ws[i]/t);o+=ws[i];});};
  const V=(cols,ws=cols.map(()=>1))=>{const t=ws.reduce((a,b)=>a+b,0);let o=0;cols.forEach((col,i)=>{R(col,o/t,0,ws[i]/t,1);o+=ws[i];});};
@@ -329,16 +345,29 @@ export function drawFlag(c,code,x,y,w,h,outline=true){
  if(outline){c.fillStyle='rgba(255,255,255,0.35)';c.fillRect(x,y,w,1);c.fillRect(x,y+h-1,w,1);c.fillRect(x,y,1,h);c.fillRect(x+w-1,y,1,h);}
 }
 export const LEADER={label:'CHIP LEADER',gold:'#D4AF37',text:'#F3D27A',fill:'#33301F',font:'700 17px Montserrat'};
+// Header logos: two independent slots (left / right), each an image with its visible crop and a size (50-150 %).
+// Calls without slots keep the original arrangement: Genting on the left, the tournament logo on the right.
+function logoSlots(logo,branding={}){
+ const slot=v=>v&&v.image?.naturalWidth>0&&v.image?.naturalHeight>0?{image:v.image,crop:v.crop||{x:0,y:0,w:v.image.naturalWidth,h:v.image.naturalHeight},scale:Math.min(1.5,Math.max(.5,Number(v.scale)||1))}:null;
+ if(branding.slots)return {left:slot(branding.slots.left),right:slot(branding.slots.right)};
+ return {left:slot({image:logo,crop:branding.gentingCrop}),right:slot(branding.tournamentLogo)};
+}
+// The logo keeps its proportions inside its zone; the size setting scales the zone's height (and its width when
+// smaller than 100 %), so a logo can never cross into the text area. Vertically centred on the zone.
+function slotBox(slot,zone,align){const z={w:zone.w*Math.min(1,slot.scale),h:zone.h*slot.scale},x=align==='right'?zone.x+zone.w-z.w:align==='center'?zone.x+(zone.w-z.w)/2:zone.x;return fitInZone(slot.crop,{x,y:zone.y+(zone.h-z.h)/2,w:z.w,h:z.h},align);}
 export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,pixelDensity=1,branding={}){
- if(rows.some(r=>!normalizeFlight(r.flight)))throw Error('Check unrecognised flights before exporting.');
- if(!(logo?.naturalWidth>0)||!(logo?.naturalHeight>0))throw Error('The Genting logo could not be loaded. The JPEG was not generated.');
- const page=branding.page,measureRows=page?.measureRows||rows,showFlags=branding.flags!==false&&measureRows.some(r=>countryCode(r.nationality)),bb=bigBlind(tournament.bb),topChips=Math.max(...measureRows.map(r=>r.chips)),paid=placesPaid(tournament.paid),lastPaidIndex=paid?measureRows.findLastIndex(r=>Number(r.rank)<=paid):-1,bubbleRow=lastPaidIndex>=0&&lastPaidIndex<measureRows.length-1?measureRows[lastPaidIndex]:null,bubbles=[],l=layout(rows.length);if(page?.sections){l.sections=page.sections;l.rows=Math.max(page.rows||0,Math.ceil(rows.length/l.sections));}if(!rows.length)throw Error('There are no qualified players.');if(rows.some(r=>!Number.isSafeInteger(r.chips)||r.chips<=0))throw Error('Correct the ChipCount values before exporting.');
+ const single=isSingleFlight(tournament);tournament=forStructure(tournament);
+ if(!single&&rows.some(r=>!r.flight||r.flight==='—'))throw Error('Every player needs a flight when the event has multiple flights. Check the flights before exporting.');
+ if(!branding.slots&&!(logo?.naturalWidth>0&&logo?.naturalHeight>0))throw Error('The Genting logo could not be loaded. The JPEG was not generated.');
+ const page=branding.page,measureRows=page?.measureRows||rows,showFlags=branding.flags!==false&&measureRows.some(r=>flagCode(r.nationality)),bb=bigBlind(tournament.bb),topChips=Math.max(...measureRows.map(r=>r.chips)),paid=placesPaid(tournament.paid),lastPaidIndex=paid?measureRows.findLastIndex(r=>Number(r.rank)<=paid):-1,bubbleRow=lastPaidIndex>=0&&lastPaidIndex<measureRows.length-1?measureRows[lastPaidIndex]:null,bubbles=[],l=layout(rows.length);if(page?.sections){l.sections=page.sections;l.rows=Math.max(page.rows||0,Math.ceil(rows.length/l.sections));}if(!rows.length)throw Error('There are no qualified players.');if(rows.some(r=>!Number.isSafeInteger(r.chips)||r.chips<=0))throw Error('Correct the ChipCount values before exporting.');
  if(!validTournamentTime(tournament.time))throw Error('Enter a time from 00:00 to 23:59 (HH:mm).');
  const c=canvas.getContext('2d');if(!c)throw Error('The image exceeds the browser’s capacity.');
- const bodyFont=27,lineHeight=34,padding=14,sectionGap=40,flagW=Math.round(bodyFont*1.15),flagH=Math.round(flagW*2/3),flagSpace=showFlags?flagW+12:0;
+ const bodyFont=27,lineHeight=34,padding=14,sectionGap=40,flagW=Math.round(bodyFont*1.15),flagH=Math.round(flagW*3/4),flagSpace=showFlags?flagW+12:0;
  c.font=TABLE_FONT(bodyFont);let nameWidth=580;const measuredNames=measureRows.map(r=>String(r.name));while(measuredNames.some(value=>wrapTournamentName(c,value,nameWidth-padding*2-flagSpace).length>2))nameWidth=Math.ceil(nameWidth*1.15);
  const textWidth=value=>c.measureText(String(value)).width;const rankWidth=Math.max(90,...measureRows.map(r=>textWidth(r.rank)+padding*2)),chipWidth=Math.max(230,...measureRows.map(r=>textWidth(r.chips.toLocaleString('en-GB'))+padding*2+(bb?textWidth(bbLabel(r.chips,bb))*BB_STYLE.scale+16:0)));
- c.font=TABLE_FONT(19,700);const widths=[Math.max(rankWidth,textWidth('RANK')+padding*2),nameWidth,Math.max(250,textWidth('QUALIFIED FROM')+padding*2),Math.max(chipWidth,textWidth('CHIP COUNT')+padding*2)],sectionWidth=widths.reduce((a,b)=>a+b,0);
+ // Single flight: no QUALIFIED FROM column at all, so the table (and the image) is narrower and nothing is left empty.
+ c.font=TABLE_FONT(bodyFont);const flightLabelW=single?0:Math.max(0,...measureRows.map(r=>textWidth(qualifiedFrom(r.flight))+padding*2));
+ c.font=TABLE_FONT(19,700);const widths=[Math.max(rankWidth,textWidth('RANK')+padding*2),nameWidth,single?0:Math.max(250,textWidth('QUALIFIED FROM')+padding*2,flightLabelW),Math.max(chipWidth,textWidth('CHIP COUNT')+padding*2)],sectionWidth=widths.reduce((a,b)=>a+b,0);
  l.width=Math.ceil(80+l.sections*sectionWidth+(l.sections-1)*sectionGap);c.font=TABLE_FONT(bodyFont);const playerLines=rows.map(r=>wrapTournamentName(c,String(r.name),nameWidth-padding*2-flagSpace)),baseRowHeight=measuredNames.map(value=>wrapTournamentName(c,value,nameWidth-padding*2-flagSpace)).some(lines=>lines.length>1)?86:58;
  const previousVerticalMargin=l.sections===1?64:l.sections===2?80:96,verticalMargin=l.sections===1?32:l.sections===2?40:44,previousFooterGap=l.sections===1?48:l.sections===2?64:72,footerGap=24,bottomMargin=14,rowHeight=baseRowHeight+Math.min(14,Math.floor((previousFooterGap-footerGap+previousVerticalMargin-bottomMargin+2*(previousVerticalMargin-verticalMargin))/l.rows));
  const innerWidth=l.width-80;
@@ -348,11 +377,7 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  // Genting top-left, tournament logo top-right (left empty when there is no tournament logo).
  const zoneW=Math.round(Math.min(innerWidth*.28,620)),zoneH=Math.round(zoneW*620/1440),zoneY=BAND_GAP;
  const leftZone={x:40,y:zoneY,w:zoneW,h:zoneH},rightZone={x:l.width-40-zoneW,y:zoneY,w:zoneW,h:zoneH};
- const gentingCrop=branding.gentingCrop||{x:0,y:0,w:logo.naturalWidth,h:logo.naturalHeight};
- const gentingBox=fitInZone(gentingCrop,leftZone,'left');
- const brandImage=branding.tournamentLogo?.image,hasBrand=brandImage?.naturalWidth>0&&brandImage?.naturalHeight>0;
- const brandCrop=hasBrand?(branding.tournamentLogo.crop||{x:0,y:0,w:brandImage.naturalWidth,h:brandImage.naturalHeight}):null;
- const brandBox=hasBrand?fitInZone(brandCrop,rightZone,'right'):null;
+ const slots=logoSlots(logo,branding),leftBox=slots.left?slotBox(slots.left,leftZone,'left'):null,rightBox=slots.right?slotBox(slots.right,rightZone,'right'):null;
  const headerGap=Math.round(24*k),middleWidth=Math.max(120,innerWidth-2*zoneW-2*headerGap),lineGap=Math.round(8*k);
  const measureFont=(weight,size)=>weight+' '+size+'px Montserrat';
  const fitLine=(value,size,weight,width=middleWidth)=>{c.font=measureFont(weight,size);const w=c.measureText(value).width;return w>width?size*width/w:size;};
@@ -365,7 +390,7 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  const infoBlock=head.info?lineGap+infoSize*1.2:0,infoRel=nameLines.length*titleLineHeight+lineGap+infoSize*.6,firstLineRel=nameLines.length*titleLineHeight+infoBlock+lineGap+lineSize*.6,lineStep=lineSize*1.2+lineGap,lastLineRel=firstLineRel+(head.lines.length-1)*lineStep;
  // Visible extent: cap height of the first title line to the descenders of the qualified / prize pool line.
  const visTop=titleLineHeight/2-titleFont*CAP,middleHeight=lastLineRel+lineSize*DESC-visTop;
- const headerRowHeight=Math.max(zoneH,middleHeight),titleTop=zoneY+(headerRowHeight-middleHeight)/2-visTop,logoShift=(headerRowHeight-zoneH)/2;
+ const headerRowHeight=Math.max(zoneH,middleHeight,leftBox?.h||0,rightBox?.h||0),titleTop=zoneY+(headerRowHeight-middleHeight)/2-visTop,logoShift=(headerRowHeight-zoneH)/2;
  const infoY=titleTop+infoRel;
  // The table is centred: the same gap (BAND_GAP) above it, between it and the band, and under the band.
  const spare=0,lineY=Math.ceil(zoneY+headerRowHeight+BAND_GAP),tableY=lineY+48,rowsTop=tableY+24;
@@ -398,8 +423,7 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  c.imageSmoothingQuality='high';
  const rowTheme=branding.theme;
  if(rowTheme)rowTheme.paint(c,l.width,imageHeight);else{c.fillStyle='#202124';c.fillRect(0,0,canvas.width,canvas.height);}
- c.drawImage(logo,gentingCrop.x,gentingCrop.y,gentingCrop.w,gentingCrop.h,gentingBox.x,gentingBox.y+logoShift,gentingBox.w,gentingBox.h);
- if(hasBrand)c.drawImage(brandImage,brandCrop.x,brandCrop.y,brandCrop.w,brandCrop.h,brandBox.x,brandBox.y+logoShift,brandBox.w,brandBox.h);
+ for(const [slot,box] of [[slots.left,leftBox],[slots.right,rightBox]])if(slot)c.drawImage(slot.image,slot.crop.x,slot.crop.y,slot.crop.w,slot.crop.h,box.x,box.y+logoShift,box.w,box.h);
  c.save();
  c.textBaseline='middle';
  const drawLine=({value,size,weight,colour,tracking},x,y,alignment,width)=>{
@@ -415,10 +439,12 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  c.fillStyle='#cc1428';
  c.fillRect(40,lineY,innerWidth,2);
  let offset=0;
- // Pages keep the first page's size and type sizes; a page with 20 players or fewer uses one centred column.
- const drawSections=page?.sections?Math.min(l.sections,rows.length<=COLUMN_MAX?1:2):l.sections,startX=40+(l.sections-drawSections)*(sectionWidth+sectionGap)/2;
- for(let section=0;section<drawSections;section++){const x=startX+section*(sectionWidth+sectionGap),count=Math.floor(rows.length/drawSections)+(section<rows.length%drawSections?1:0);let dx=x;c.font=TABLE_FONT(19,700);c.fillStyle='#eee';c.textBaseline='alphabetic';JPEG_COLUMNS.forEach((label,i)=>{c.textAlign=i===0||i===3?'right':'left';c.fillText(label,dx+(i===0||i===3?widths[i]-padding:padding),tableY);dx+=widths[i];});
- for(let j=0;j<count;j++){const index=offset+j,r=rows[index],top=rowsTop+j*rowHeight,centre=top+rowHeight/2,leader=r.chips===topChips;if(r===bubbleRow)bubbles.push({x,y:top+rowHeight-1.5,w:sectionWidth});c.fillStyle=leader?LEADER.fill:j%2?(rowTheme?.rowB||'#292A2D'):(rowTheme?.rowA||'#202124');c.fillRect(x,top,sectionWidth,rowHeight-3);if(j===count-1){c.fillStyle=TABLE_EDGE;c.fillRect(x,top+rowHeight-5,sectionWidth,2);}if(leader){const b=3,h=rowHeight-3;c.fillStyle=LEADER.gold;c.fillRect(x,top,sectionWidth,b);c.fillRect(x,top+h-b,sectionWidth,b);c.fillRect(x,top,b,h);c.fillRect(x+sectionWidth-b,top,b,h);}let dx=x;c.font=TABLE_FONT(bodyFont);c.textBaseline='middle';[String(r.rank),playerLines[index],qualifiedFrom(r.flight),r.chips.toLocaleString('en-GB')].forEach((value,i)=>{c.fillStyle='#fff';c.textAlign=i===0||i===3?'right':'left';const tx=dx+(i===0||i===3?widths[i]-padding:padding)+(i===1?flagSpace:0),lines=Array.isArray(value)?value:[value];if(i===1&&flagSpace){const code=countryCode(r.nationality);if(code)drawFlag(c,code,tx-flagSpace,centre-flagH/2,flagW,flagH);c.fillStyle='#fff';}if(leader&&(i===0||i===3))c.fillStyle=LEADER.text;const medal=i===0?MEDALS[Number(r.rank)]:null;if(medal){c.font=TABLE_FONT(bodyFont,700);drawMedal(c,tx-c.measureText(lines[0]).width/2,centre,Math.round(bodyFont*.8),medal);c.fillStyle=MEDAL_INK;c.textAlign='right';}lines.forEach((line,k)=>c.fillText(line,tx,centre+(k-(lines.length-1)/2)*lineHeight));if(medal)c.font=TABLE_FONT(bodyFont);if(i===3&&bb){const used=c.measureText(lines[0]).width;c.font=TABLE_FONT(Math.round(bodyFont*BB_STYLE.scale));c.fillStyle=leader?LEADER.gold:BB_STYLE.colour;c.textAlign='right';c.fillText(bbLabel(r.chips,bb),tx-used-14,centre);c.font=TABLE_FONT(bodyFont);}dx+=widths[i];});}
+ // Pages keep the first page's size, columns and type sizes. Pages of a set differ by one player at most, so each
+ // page stretches its rows to the same list height (l.rows rows of rowHeight) instead of leaving a gap at the bottom.
+ const drawSections=page?.sections?Math.min(l.sections,rows.length):l.sections,startX=40+(l.sections-drawSections)*(sectionWidth+sectionGap)/2;
+ const perColumn=Math.ceil(rows.length/Math.max(1,drawSections)),rh=page?rowHeight*l.rows/Math.max(1,perColumn):rowHeight;
+ for(let section=0;section<drawSections;section++){const x=startX+section*(sectionWidth+sectionGap),count=Math.floor(rows.length/drawSections)+(section<rows.length%drawSections?1:0);let dx=x;c.font=TABLE_FONT(19,700);c.fillStyle='#eee';c.textBaseline='alphabetic';JPEG_COLUMNS.forEach((label,i)=>{if(single&&i===2)return;c.textAlign=i===0||i===3?'right':'left';c.fillText(label,dx+(i===0||i===3?widths[i]-padding:padding),tableY);dx+=widths[i];});
+ for(let j=0;j<count;j++){const index=offset+j,r=rows[index],top=rowsTop+j*rh,centre=top+rh/2,leader=r.chips===topChips;if(r===bubbleRow)bubbles.push({x,y:top+rh-1.5,w:sectionWidth});c.fillStyle=leader?LEADER.fill:j%2?(rowTheme?.rowB||'#292A2D'):(rowTheme?.rowA||'#202124');c.fillRect(x,top,sectionWidth,rh-3);if(j===count-1){c.fillStyle=TABLE_EDGE;c.fillRect(x,top+rh-5,sectionWidth,2);}if(leader){const b=3,h=rh-3;c.fillStyle=LEADER.gold;c.fillRect(x,top,sectionWidth,b);c.fillRect(x,top+h-b,sectionWidth,b);c.fillRect(x,top,b,h);c.fillRect(x+sectionWidth-b,top,b,h);}let dx=x;c.font=TABLE_FONT(bodyFont);c.textBaseline='middle';[String(r.rank),playerLines[index],qualifiedFrom(r.flight),r.chips.toLocaleString('en-GB')].forEach((value,i)=>{if(single&&i===2)return;c.fillStyle='#fff';c.textAlign=i===0||i===3?'right':'left';const tx=dx+(i===0||i===3?widths[i]-padding:padding)+(i===1?flagSpace:0),lines=Array.isArray(value)?value:[value];if(i===1&&flagSpace){const code=flagCode(r.nationality);if(code)drawFlag(c,code,tx-flagSpace,centre-flagH/2,flagW,flagH);c.fillStyle='#fff';}if(leader&&(i===0||i===3))c.fillStyle=LEADER.text;const medal=i===0?MEDALS[Number(r.rank)]:null;if(medal){c.font=TABLE_FONT(bodyFont,700);drawMedal(c,tx-c.measureText(lines[0]).width/2,centre,Math.round(bodyFont*.8),medal);c.fillStyle=MEDAL_INK;c.textAlign='right';}lines.forEach((line,k)=>c.fillText(line,tx,centre+(k-(lines.length-1)/2)*lineHeight));if(medal)c.font=TABLE_FONT(bodyFont);if(i===3&&bb){const used=c.measureText(lines[0]).width;c.font=TABLE_FONT(Math.round(bodyFont*BB_STYLE.scale));c.fillStyle=leader?LEADER.gold:BB_STYLE.colour;c.textAlign='right';c.fillText(bbLabel(r.chips,bb),tx-used-14,centre);c.font=TABLE_FONT(bodyFont);}dx+=widths[i];});}
  offset+=count;}
  // Drawn after every row so the next row cannot cover the label.
  for(const b of bubbles){c.fillStyle=ITM.gold;c.fillRect(b.x,b.y-2,b.w,4);}
@@ -436,14 +462,15 @@ export const SOCIAL_FORMATS={
  square:{key:'square',width:1080,height:1080,top:0,bottom:0,perPage:20,maxRow:64,band:26.4},
  story:{key:'story',width:1080,height:1920,top:250,bottom:250,perPage:20,maxRow:60,band:44}
 };
-// Pages are always filled with 20 players in turn (29 = 20 + 9, 153 = 7 x 20 + 13); up to 20 in total fit on one page
-// laid out bigger and centred. balanceLast (not used now) would split the remainder over the last two pages.
-export function pageSizes(n,per,balanceLast=false){if(n<=0)return [];const pages=Math.ceil(n/per);if(pages===1)return [n];if(!balanceLast)return Array.from({length:pages},(_,i)=>Math.min(per,n-i*per));const rest=n-per*(pages-2);return [...Array(pages-2).fill(per),Math.ceil(rest/2),Math.floor(rest/2)];}
-export function socialPages(rows,format){const out=[];let i=0;for(const size of pageSizes(rows.length,format.perPage,!!format.balanceLast)){out.push(rows.slice(i,i+size));i+=size;}return out;}
+// Players are shared evenly over the fewest pages that fit (21 = 11 + 10, 29 = 15 + 14, 41 = 21 + 20); bigger pages
+// come first and pages never differ by more than one player, so every page of a set can use the same text size.
+export function pageSizes(n,per){if(n<=0)return [];const pages=Math.ceil(n/per),base=Math.floor(n/pages),extra=n%pages;return Array.from({length:pages},(_,i)=>base+(i<extra?1:0));}
+export function socialPages(rows,format){const out=[];let i=0;for(const size of pageSizes(rows.length,format.perPage)){out.push(rows.slice(i,i+size));i+=size;}return out;}
 export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,branding={},format=SOCIAL_FORMATS.square){
  if(!rows.length)throw Error('There are no qualified players.');
- if(rows.some(r=>!normalizeFlight(r.flight)))throw Error('Check unrecognised flights before exporting.');
- if(!(logo?.naturalWidth>0)||!(logo?.naturalHeight>0))throw Error('The Genting logo could not be loaded. The JPEG was not generated.');
+ const single=isSingleFlight(tournament);tournament=forStructure(tournament);
+ if(!single&&rows.some(r=>!r.flight||r.flight==='—'))throw Error('Every player needs a flight when the event has multiple flights. Check the flights before exporting.');
+ if(!branding.slots&&!(logo?.naturalWidth>0&&logo?.naturalHeight>0))throw Error('The Genting logo could not be loaded. The JPEG was not generated.');
  if(rows.some(r=>!Number.isSafeInteger(r.chips)||r.chips<=0))throw Error('Correct the ChipCount values before exporting.');
  if(!validTournamentTime(tournament.time))throw Error('Enter a time from 00:00 to 23:59 (HH:mm).');
  if(rows.length>format.perPage)throw Error('Too many players for one page in this format.');
@@ -452,7 +479,7 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  canvas.width=W;canvas.height=H;
  const c=canvas.getContext('2d');if(!c)throw Error('The image exceeds the browser’s capacity.');
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';
- const P=BPS_PALETTE,rowTheme=branding.theme;if(rowTheme)rowTheme.paint(c,W,H);else{c.fillStyle='#202124';c.fillRect(0,0,W,H);}
+ const rowTheme=branding.theme,P=rowTheme?.text||BPS_PALETTE;if(rowTheme)rowTheme.paint(c,W,H);else{c.fillStyle='#202124';c.fillRect(0,0,W,H);}
  const put=(value,x,y,{size,weight=400,colour=P.ivory,align='center',max=W-2*M,arial=false,tracking=0})=>{
   c.font=arial?TABLE_FONT(size,weight>=600?700:500):weight+' '+size+'px Montserrat';
   c.letterSpacing=tracking?tracking*size+'px':'0px';c.textAlign=align;c.textBaseline='middle';c.fillStyle=colour;c.fillText(value,x,y,max);
@@ -460,22 +487,34 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  const fit=(value,size,weight,max)=>{c.font=weight+' '+size+'px Montserrat';const w=c.measureText(value).width;return w>max?size*max/w:size;};
  // Frame: the same gap above the header, between the header and the table, between the table and the band and
  // under the band. The Post uses the whole image; the Story keeps 250 px clear at the top and bottom for Instagram.
- const zoneW=270,zoneH=Math.round(zoneW*620/1440),head=headerText(tournament,all,page);
- // The header text sits in the real space between the drawn Genting and tournament logos: centred on that gap,
- // 24 px clear of each logo (without a tournament logo the space mirrors the Genting side).
- const gentingCrop=branding.gentingCrop||{x:0,y:0,w:logo.naturalWidth,h:logo.naturalHeight},gBox=fitInZone(gentingCrop,{x:M,y:0,w:zoneW,h:zoneH},'left');
- const brandImage=branding.tournamentLogo?.image,brandCrop=brandImage?.naturalWidth>0&&brandImage?.naturalHeight>0?branding.tournamentLogo.crop||{x:0,y:0,w:brandImage.naturalWidth,h:brandImage.naturalHeight}:null,bBox=brandCrop?fitInZone(brandCrop,{x:W-M-zoneW,y:0,w:zoneW,h:zoneH},'right'):null;
- const textLeft=gBox.x+gBox.w+24,textRight=(bBox?bBox.x:W-gBox.x-gBox.w)-24,middleW=textRight-textLeft,cx=(textLeft+textRight)/2;
- // Three header lines between the logos: tournament name (ivory, capitals), DAY 2 (BPS gold, letter-spaced), then
- // "29 Nov · 16:30 · 29 qualified" in warm grey (empty parts and their separators left out).
+ const zoneW=232,zoneH=Math.round(zoneW*620/1440),head=headerText(tournament,all,page),logos=logoSlots(logo,branding);
+ // Header in three zones, as in the approved reference: LEFT LOGO | tournament information | RIGHT LOGO. The two side
+ // zones have the same width, so the information is centred on the poster whatever the logos' proportions; thin gold
+ // dividers separate the zones and logos stay inside their own zone (never over the text).
+ const divL=M+zoneW+14,divR=W-M-zoneW-14,textLeft=divL+12,textRight=divR-12,middleW=textRight-textLeft,cx=W/2;
+ const leftZone={x:M,y:0,w:zoneW,h:zoneH},rightZone={x:W-M-zoneW,y:0,w:zoneW,h:zoneH};
+ const leftBox=logos.left?slotBox(logos.left,leftZone,'center'):null,rightBox=logos.right?slotBox(logos.right,rightZone,'center'):null;
+ // Centre lines: tournament name (ivory, capitals), tournament day (gold, e.g. DAY 2), the flight name when the event
+ // has multiple flights and one is entered, "03 Dec · 16:15 · 44 qualified", then the PRIZE POOL pill.
  const titleText=(head.name||'Leaderboard').toLocaleUpperCase('en-GB'),dayGold=branding.dayColour||P.gold;
  let tsize=38;c.font='800 '+tsize+'px Montserrat';let tlines=wrapTournamentName(c,titleText,middleW);
  while(tlines.length>2&&tsize>24){tsize-=2;c.font='800 '+tsize+'px Montserrat';tlines=wrapTournamentName(c,titleText,middleW);}
+ // A name that only just misses one line (e.g. DEEPSTACK OPENER) is set slightly smaller (down to 32 px) on one line.
+ if(tlines.length===2){let one=tsize;while(one>32&&(c.font='800 '+one+'px Montserrat',c.measureText(titleText).width>middleW))one-=1;c.font='800 '+one+'px Montserrat';if(c.measureText(titleText).width<=middleW){tsize=one;tlines=[titleText];}}
  if(tlines.length>2)tlines=[tlines[0],tlines.slice(1).join(' ')];
- const dsize=Math.round(tsize*.66),qualified=page?.totalPlayers??all.length;
+ const dsize=Math.round(Math.max(tsize,36)*.66),qualified=page?.totalPlayers??all.length,dayText=head.day.toLocaleUpperCase('en-GB'),flightText=head.flightName.toLocaleUpperCase('en-GB');
+ const fsize=flightText?fit(flightText,Math.round(dsize*.8),700,middleW):0;
  const info=[displayDate(text(tournament.date)).replace(/ \d{4}$/,''),formatTournamentTime(tournament.time),qualified+' qualified'].filter(Boolean).join(' · ');
  const isize=fit(info,22,600,middleW),visTop=tsize*.56-tsize*CAP;
- const blockH=tlines.length*tsize*1.12+dsize*1.3+8+isize*.6+isize*DESC-visTop,rowHead=Math.max(zoneH,blockH);
+ // Prize pool pill: final = gold border and gold text; still collecting (multiple flights, some to play) = the existing
+ // provisional grey with the open-circle loading mark. Width follows the text with equal padding on both sides.
+ const money=v=>prizePool(v)?Number(String(v).replace(/[£,\s]/g,'')):0,poolValue=money(tournament.prizePool),gtdValue=money(tournament.gtd);
+ const pill=poolValue>0?(()=>{const final=head.final,amountText=prizePool(String(final?Math.max(poolValue,gtdValue):poolValue)),size=dsize+2,rad=final?0:Math.round(size*.3);
+  const font=w=>w+' '+size+'px Montserrat';c.font=font(800);c.letterSpacing=size*.06+'px';const lw=c.measureText('PRIZE POOL').width;c.letterSpacing='0px';const aw=c.measureText(amountText).width;
+  const padX=Math.round(size*1.1),gap=Math.round(size*.55),inner=lw+gap+aw+(rad?gap*.8+2*rad:0),k=Math.min(1,(middleW-2*padX)/inner),h=Math.round(size*2.05);
+  return {final,amountText,size,rad,lw,aw,gap,padX,k,h,w:inner*k+2*padX};})():null;
+ const blockH=tlines.length*tsize*1.12+dsize*1.3+(fsize?fsize*1.35:0)+8+isize*1.2+(pill?14+pill.h:0)-visTop;
+ const rowHead=Math.max(zoneH,leftBox?.h||0,rightBox?.h||0,blockH);
  // Above the table, the same on every page of the export (worked out from all players, not just this page):
  // - flights set and some without imported results: CHIP COUNTS SO FAR · 4 flights remaining (count in smaller warm grey);
  // - every scheduled flight imported (e.g. 1A-1H for BPS200): FINAL CHIP COUNTS;
@@ -487,22 +526,32 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  let band=null;
  if(responsibleBand){const aspect=responsibleBand.naturalWidth/responsibleBand.naturalHeight,bh=(format.band||44)*bandScale(all.length),bw=Math.min(W-2*M,bh*aspect);band={x:(W-bw)/2,y:0,w:bw,h:bw/aspect};}
  const area=H-format.top-format.bottom,fixed=41+labelRow,bandH=band?band.h:0,gaps=band?4:3;
- // A single page with fewer players than a full page is laid out for its own rows: bigger rows and text (up to
- // 84 px rows, 34 px text) and the whole block centred with equal gaps. Several pages keep one layout for all.
- const slots=page?format.perPage:Math.max(1,rows.length),few=slots<format.perPage;
- const rowH=Math.min(few?84:format.maxRow,Math.floor((area-rowHead-bandH-gaps*24-fixed)/slots)),size=Math.max(18,Math.min(few?34:28,Math.round(rowH*.5)));
+ // Text size and list height come from the fullest page of the set (page.maxRows), so every page of the set has the
+ // same text, header, margins and footer. Fewer than a full page of players get bigger rows and text (up to 84 px rows,
+ // 34 px text). Each page then spreads its own rows over that same list height, so a page with one player less fills
+ // the area with slightly taller rows instead of leaving a gap above the footer.
+ const slots=Math.max(1,page?(page.maxRows||format.perPage):rows.length),few=slots<format.perPage;
+ const fitRowH=Math.min(few?84:format.maxRow,Math.floor((area-rowHead-bandH-gaps*24-fixed)/slots)),size=Math.max(18,Math.min(few?34:28,Math.round(fitRowH*.5)));
+ const tableH=slots*fitRowH,rowH=tableH/Math.max(1,rows.length);
  // The flag space is kept on every row (also without a flag) so all names start at the same place.
- const showFlags=branding.flags!==false&&all.some(r=>countryCode(r.nationality)),fw=Math.round(size*1.15),fh=Math.round(fw*2/3),fGap=Math.max(0,Math.round(size*.3)-6),fSpace=showFlags?fw+10:0;
- const gap=(area-rowHead-bandH-fixed-slots*rowH)/gaps;
+ const showFlags=branding.flags!==false&&all.some(r=>flagCode(r.nationality)),fw=Math.round(size*1.15),fh=Math.round(fw*3/4),fGap=Math.max(0,Math.round(size*.3)-6),fSpace=showFlags?fw+10:0;
+ const gap=(area-rowHead-bandH-fixed-tableH)/gaps;
  let y=format.top+gap;
- const g=fitInZone(gentingCrop,{x:M,y:y+(rowHead-zoneH)/2,w:zoneW,h:zoneH},'left');
- c.drawImage(logo,gentingCrop.x,gentingCrop.y,gentingCrop.w,gentingCrop.h,g.x,g.y,g.w,g.h);
- if(brandCrop){const crop=brandCrop,b=fitInZone(crop,{x:W-M-zoneW,y:y+(rowHead-zoneH)/2,w:zoneW,h:zoneH},'right');c.drawImage(brandImage,crop.x,crop.y,crop.w,crop.h,b.x,b.y,b.w,b.h);}
- // Measured on the JPEG: the block reads 2 px low against the logos (descender of "qualified"), so it moves up 2 px.
- let my=y+(rowHead-blockH)/2-visTop-2;
+ for(const [slot,box] of [[logos.left,leftBox],[logos.right,rightBox]])if(slot)c.drawImage(slot.image,slot.crop.x,slot.crop.y,slot.crop.w,slot.crop.h,box.x,y+(rowHead-zoneH)/2+box.y,box.w,box.h);
+ // Gold dividers between the logo zones and the information, fading out at both ends.
+ for(const x of [divL,divR]){const g=c.createLinearGradient(0,y,0,y+rowHead);g.addColorStop(0,'rgba(0,0,0,0)');g.addColorStop(.5,P.gold);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(x-1,y+rowHead*.06,2,rowHead*.88);}
+ let my=y+(rowHead-blockH)/2-visTop;
  for(const t of tlines){put(t,cx,my+tsize*.56,{size:tsize,weight:800,tracking:-.015,max:middleW});my+=tsize*1.12;}
- put('DAY 2',cx,my+dsize*.62,{size:dsize,weight:800,colour:dayGold,tracking:.14,max:middleW});my+=dsize*1.3;
- put(info,cx,my+8+isize*.6,{size:isize,weight:600,colour:P.grey,max:middleW});
+ put(dayText,cx,my+dsize*.62,{size:dsize,weight:800,colour:dayGold,tracking:.14,max:middleW});my+=dsize*1.3;
+ if(fsize){put(flightText,cx,my+fsize*.62,{size:fsize,weight:700,colour:P.ivory,tracking:.1,max:middleW});my+=fsize*1.35;}
+ put(info,cx,my+8+isize*.6,{size:isize,weight:600,colour:P.grey,max:middleW});my+=8+isize*1.2;
+ if(pill){// The final prize pool keeps its functional gold whatever the background colours; provisional stays grey.
+  const top=my+14,mid=top+pill.h/2,x0=cx-pill.w/2,colour=pill.final?BPS_PALETTE.gold:P.grey,k=pill.k;
+  c.save();c.beginPath();c.roundRect(x0,top,pill.w,pill.h,pill.h/2);c.fillStyle='rgba(0,0,0,0.38)';c.fill();
+  if(pill.final){c.shadowColor=BPS_PALETTE.gold;c.shadowBlur=10;}c.lineWidth=2.5;c.strokeStyle=colour;c.stroke();c.restore();
+  let tx=x0+pill.padX;put('PRIZE POOL',tx,mid,{size:pill.size,weight:800,colour,tracking:.06,align:'left',max:pill.lw*k});tx+=(pill.lw+pill.gap)*k;
+  put(pill.amountText,tx,mid,{size:pill.size,weight:800,colour,align:'left',max:pill.aw*k});tx+=(pill.aw+pill.gap*.8)*k;
+  if(pill.rad){c.beginPath();c.arc(tx+pill.rad*k,mid,pill.rad*k,-Math.PI/2+.35*Math.PI,-Math.PI/2+2*Math.PI);c.strokeStyle=P.grey;c.lineWidth=2;c.lineCap='round';c.stroke();}}
  y+=rowHead+gap;
  const label={size:14,weight:700,colour:P.grey,tracking:.1};
  // Three zones on one row: status on the left, prize pool centred on the poster, PAGE X OF Y on the right.
@@ -510,44 +559,32 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  put(statusText,M,ly,{...label,align:'left'});let leftEnd=M+c.measureText(statusText).width;
  if(remainingText){put(remainingText,leftEnd,ly,{size:12,weight:600,colour:P.dim,tracking:.04,align:'left'});leftEnd+=c.measureText(remainingText).width;}
  let rightStart=W-M;if(pageText){put(pageText,W-M,ly,pageStyle);rightStart-=c.measureText(pageText).width;}
- // Centre: provisional "PRIZE POOL £17,585" in warm grey followed by a small open-circle loading mark (drawn, not a
- // font glyph: still in progress); final: PRIZE POOL and the confirmed amount (at least the guarantee) in BPS gold.
- // Empty when no prize pool is entered.
- const poolValue=prizePool(tournament.prizePool)?Number(String(tournament.prizePool).replace(/[£,\s]/g,'')):0,gtdValue=prizePool(tournament.gtd)?Number(String(tournament.gtd).replace(/[£,\s]/g,'')):0;
- if(poolValue>0){const room=Math.max(0,2*Math.min(W/2-leftEnd,rightStart-W/2)-32);
-  if(head.final){const amountText=prizePool(String(Math.max(poolValue,gtdValue))),lab={size:13,weight:700,colour:P.gold,tracking:.1},amt={size:17,weight:800,colour:P.gold};
-   c.font=lab.weight+' '+lab.size+'px Montserrat';c.letterSpacing=lab.tracking*lab.size+'px';const lw=c.measureText('PRIZE POOL').width;c.font=amt.weight+' '+amt.size+'px Montserrat';c.letterSpacing='0px';const aw=c.measureText(amountText).width,total=lw+10+aw,k=total>room?room/total:1;
-   const x0=W/2-total*k/2;put('PRIZE POOL',x0,ly,{...lab,align:'left',max:lw*k});put(amountText,x0+(lw+10)*k,ly,{...amt,align:'left',max:aw*k});}
-  else{const amountText=prizePool(String(poolValue)),lab={size:13,weight:700,colour:P.grey,tracking:.1},amt={size:16,weight:700,colour:P.grey},rad=6;
-   c.font=lab.weight+' '+lab.size+'px Montserrat';c.letterSpacing=lab.tracking*lab.size+'px';const lw=c.measureText('PRIZE POOL').width;c.font=amt.weight+' '+amt.size+'px Montserrat';c.letterSpacing='0px';
-   const aw=c.measureText(amountText).width,total=lw+10+aw+8+2*rad,k=total>room?room/total:1,x0=W/2-total*k/2;
-   put('PRIZE POOL',x0,ly,{...lab,align:'left',max:lw*k});put(amountText,x0+(lw+10)*k,ly,{...amt,align:'left',max:aw*k});const cx=x0+(lw+10+aw+8)*k+rad,start=-Math.PI/2;
-   c.beginPath();c.arc(cx,ly,rad,start+.35*Math.PI,start+2*Math.PI);c.strokeStyle=P.grey;c.lineWidth=2;c.lineCap='round';c.stroke();}
- }
+ // The prize pool is in the pill under the header information (above), not in this row.
  y+=labelRow;
  // Red rule above the table, picking up the Genting logo red.
  c.fillStyle='#cc1428';c.fillRect(M,y,W-2*M,2);y+=12;
  const headStyle={size:15,weight:700,arial:true,colour:P.grey};
- // FLIGHT column: heading "FLIGHT", short codes "1D" in the row text size and colour, both centred in a column as wide
- // as the wider of the two, ending 14 px before the BB values; names stop 18 px before it.
- c.font=TABLE_FONT(15,700);c.letterSpacing='0px';const headW=c.measureText('FLIGHT').width;c.font=TABLE_FONT(size);const flightW=Math.ceil(Math.max(headW,c.measureText('1W').width)),flightX=flightEnd-flightW,flightMid=flightX+flightW/2,nameMax=flightX-nameX-18;
- put('PLAYER',nameX+fGap+fSpace,y+14,{...headStyle,align:'left'});put('FLIGHT',flightMid,y+14,{...headStyle,align:'center'});put('CHIPS',chipX,y+14,{...headStyle,align:'right'});
+ // FLIGHT column: heading "FLIGHT", short codes "1D" (or a custom flight name) in the row text size and colour, centred in
+ // a column as wide as the widest label of the whole export (max 260 px), ending 14 px before the BB values; names stop
+ // 18 px before it. Single flight: no column, the names use that space.
+ c.font=TABLE_FONT(15,700);c.letterSpacing='0px';const headW=c.measureText('FLIGHT').width;c.font=TABLE_FONT(size);const flightW=single?0:Math.ceil(Math.min(260,Math.max(headW,c.measureText('1W').width,...all.map(r=>c.measureText(flightShort(r.flight)).width)))),flightX=flightEnd-flightW,flightMid=flightX+flightW/2,nameMax=(single?flightEnd+14:flightX)-nameX-18;
+ put('PLAYER',nameX+fGap+fSpace,y+14,{...headStyle,align:'left'});if(!single)put('FLIGHT',flightMid,y+14,{...headStyle,align:'center'});put('CHIPS',chipX,y+14,{...headStyle,align:'right'});
  // BB heading: only "BB", in the same font and size as the values under it (one step bolder), centred over the
  // column of values (right-aligned digits, width of the widest value in the whole export, so every page matches).
  // The starting blind is not shown; it is only used to work out the BB values.
  if(bb){const bsize=Math.round(size*BB_STYLE.scale);c.font=TABLE_FONT(bsize);c.letterSpacing='0px';const valuesW=Math.max(...all.map(r=>c.measureText(bbCount(r.chips,bb)).width));put('BB',bbX-valuesW/2,y+14,{size:bsize,weight:600,colour:P.grey,align:'center'});}
  y+=32;
- if(band)band.y=y+slots*rowH-3+gap;
+ if(band)band.y=y+tableH-3+gap;
  const topChips=Math.max(...all.map(r=>r.chips)),paid=placesPaid(tournament.paid),lastPaid=paid?all.findLastIndex(r=>Number(r.rank)<=paid):-1,bubbleRow=lastPaid>=0&&lastPaid<all.length-1?all[lastPaid]:null;let bubble=null;
  rows.forEach((r,j)=>{const top=y+j*rowH,mid=top+(rowH-3)/2,leader=r.chips===topChips;
   c.fillStyle=j%2?(rowTheme?.rowB||'#292A2D'):(rowTheme?.rowA||'#202124');c.fillRect(M,top,W-2*M,rowH-3);if(j===rows.length-1){c.fillStyle=P.rule;c.fillRect(M,top+rowH-4,W-2*M,1);}
   const strong=leader?P.gold:P.ivory;
   const medal=MEDALS[Number(r.rank)];if(medal){c.font=TABLE_FONT(size,700);drawMedal(c,M+rankW-12-c.measureText(String(r.rank)).width/2,mid,Math.round(size*.8),medal);}
   put(String(r.rank),M+rankW-12,mid,{size,arial:true,weight:medal?700:400,colour:medal?MEDAL_INK:strong,align:'right'});
-  if(fSpace){const code=countryCode(r.nationality);if(code)drawFlag(c,code,nameX+fGap,mid-fh/2,fw,fh);}
+  if(fSpace){const code=flagCode(r.nationality);if(code)drawFlag(c,code,nameX+fGap,mid-fh/2,fw,fh);}
   // A name too long for its space gets a smaller font (down to 75%) before it is squeezed.
   {const room=nameMax-fSpace-fGap,name=String(r.name);c.font=TABLE_FONT(size);c.letterSpacing='0px';const w=c.measureText(name).width,nsize=w>room?Math.max(Math.round(size*.75),Math.floor(size*room/w)):size;put(name,nameX+fGap+fSpace,mid,{size:nsize,arial:true,colour:P.ivory,align:'left',max:room});}
-  const flightLetter=normalizeFlight(r.flight);if(flightLetter)put('1'+flightLetter,flightMid,mid,{size,arial:true,colour:P.ivory,align:'center',max:flightW});
+  const flightLabel=single?'':flightShort(r.flight);if(flightLabel)put(flightLabel,flightMid,mid,{size,arial:true,colour:P.ivory,align:'center',max:flightW});
   put(r.chips.toLocaleString('en-GB'),chipX,mid,{size,arial:true,colour:strong,align:'right',max:chipW-10});
   if(bb)put(bbCount(r.chips,bb),bbX,mid,{size:Math.round(size*BB_STYLE.scale),arial:true,colour:P.grey,align:'right',max:bbW});
   if(r===bubbleRow)bubble=top+rowH-1.5;
