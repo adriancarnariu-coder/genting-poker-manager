@@ -1960,14 +1960,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "448e8554bcadb74c1c112e229c88f83cd632ac03bb9c3edead7eac81274b74f1",
+      "sha256": "77831fde7916e63f17b9717955e1fa57fdb4ff1cf1f536eb908bd11c3dc9e337",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "0337956c4f50f62ed8779f46c6d84644d7ec501f3d01cd4efc2817d02ae301ee",
+      "sha256": "7b9bcca9246f4415f45875ed01c72f64b06d0b4eda44b89099d06286ae95b991",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
