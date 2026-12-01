@@ -10,18 +10,18 @@ Read this file first, then `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
 - Write to him in Romanian without diacritics, short and direct. Show the result (image or link), not the code.
 - Never invent test results. Say what was checked and what was not.
 
-## Starting point (verified 1 Dec 2026)
+## Development and production (1 Dec 2026)
 
 | What | Value |
 |---|---|
 | Working branch | `claude/v53-nov30-local` |
 | Open pull request | #12 into `test/v49-netlify` - **leave it open, do not merge** |
-| App version in `dist/` | `2026.11.30-2048-40638afffe` (built 2026-11-30 20:48 UTC) |
+| App version in `dist/` | V54 · `2026.12.01-1303-c33a8d7033` (development) |
 | Live site | https://genting-poker-manager-adrian.netlify.app (private Netlify site, production deploy `6b0de14a3226bc2c41150ef7`, 2026-11-30 20:49 UTC) |
 | Netlify and GitHub | **Not connected.** The live site was uploaded manually from Adrian's laptop. Pushing to GitHub does not change the site. |
 
-`dist/` on this branch is byte-identical to the live site and to Adrian's local copy
-(`Desktop\Genting Poker Manager V51 TEST\app`). Other branches (`test/v49-netlify`, `main`, older `claude/*`) are older.
+Production is the manually deployed V53. Tag `v53-restore` points to `f223be7` for recovery and visual comparison.
+The V54 working branch adds optional official Seat Draw and the Full Leaderboard prize header.
 
 ## Hard rules
 
@@ -60,6 +60,7 @@ Read this file first, then `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
 |---|---|
 | `dist/` | **The app** (plain ES modules, HTML, CSS, vendored SheetJS and Montserrat, `flags/`). This is what runs. |
 | `dist/model.js` | Parsing, consent, duplicates, ranking, pagination (`pageSizes`, `socialPages`, `leaderboardPages`), JPEG drawing (`drawSocial`, `drawLeaderboard`). |
+| `dist/seat-draw.js` | Official seat assignment matching, validation, sort and display shapes. |
 | `dist/app.js` | Interface logic, storage (IndexedDB `genting-manager-rebuilt`, `localStorage`), history, backup, logos, colours, updates. |
 | `dist/version.js`, `dist/version.json` | Version stamp. **Generated** - do not edit by hand (see Publishing). |
 | `test/` | Node tests (`node --test`). `test/canvas-stub.js` fills canvas methods for the recording stubs. |
@@ -81,7 +82,7 @@ Read this file first, then `docs/DAY_2_LEADERBOARD_CONTEXT.md`.
    npm test
    node scripts/verify-build.mjs
    ```
-   Expected today: 164 tests, 158 pass, 6 skipped (real fixtures), 0 fail; verify-build reports 281 assets.
+   Expected today: 170 tests, 164 pass, 6 skipped (real fixtures), 0 fail; verify-build reports 282 assets.
 4. Check visual changes on real JPEG renders with invented players (Post, Story, Full leaderboard; 1, 12, 20, 21, 29,
    153 players; a long name; a player without a flag; with and without a big blind). Measure alignment in pixels when
    asked for "perfectly centred".

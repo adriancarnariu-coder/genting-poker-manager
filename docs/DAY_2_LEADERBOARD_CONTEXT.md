@@ -2,7 +2,28 @@
 
 Punct de pornire pentru Codex si alti asistenti. Reguli de lucru: `AGENTS.md` (in radacina repository-ului).
 
-## Versiunea verificata (1 decembrie 2026)
+## V54 pe branch-ul de lucru (1 decembrie 2026)
+
+- Build: `2026.12.01-1303-c33a8d7033`. Branch: `claude/v53-nov30-local`. PR #12 ramane deschis.
+- Rollback: tag `v53-restore` la `f223be7`. Netlify ramane pe deploy-ul manual V53 descris mai jos.
+- Import combinat: parserul existent pastreaza campurile brute Table/Seat pe fiecare calificat. Import separat:
+  acelasi cititor Excel deschide foile, staff-ul alege anteturile, iar `dist/seat-draw.js` valideaza si asociaza
+  dupa ID unic sau, in lipsa ID-ului, nume normalizat unic. Corectiile si ignorarea randurilor sunt explicite.
+- `publicRows` foloseste aceeasi proiectie GDPR pentru ambele postere. Seat Draw sorteaza inainte de paginare
+  si reutilizeaza Canvas, brandingul si exportul existent. Generarea ambelor pastreaza seturi JPEG separate.
+- `dist/session-backup.js` pastreaza in schema v1 campuri optionale pentru lista oficiala si corectii,
+  preferintele de poster, statusul flight-urilor si contributiile. Backup-urile V53 se restaureaza.
+- La Multiple Flights, datele de import (inclusiv randuri fara calificare) si confirmarile staff indica
+  flight-urile finalizate. Contributiile se cumuleaza o data per flight. Valoarea totala introdusa manual are
+  prioritate, iar contributiile incomplete nu produc o suma inventata.
+- Validare: 170 teste Node, 164 trecute, 6 sarite (fisiere reale), 0 esuate. Manifest: 282 fisiere.
+  Chromium: import combinat si separat, preview/export JPEG, comparatie binara V53/V54 pentru Post Single Flight,
+  toate formatele Seat Draw, Prize Pool provizoriu/final, restaurare dupa reload.
+- De verificat cu un exemplu anonimizat: structura exacta a exportului oficial Cardroom Magic. Politica specifica
+  a cazinoului pentru combinatia initiale, masa, loc si chips trebuie confirmata inainte de publicarea locurilor.
+- Test offline: checkout sau arhiva V54 separata, `node server.mjs`, http://127.0.0.1:3001. Foloseste date sintetice.
+
+## V53 in productie si punctul de restaurare (istoric)
 
 | Ce | Valoare |
 |---|---|

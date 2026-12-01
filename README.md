@@ -10,12 +10,12 @@ Coding agents: read [`AGENTS.md`](AGENTS.md) first, then [`docs/DAY_2_LEADERBOAR
 
 | What | Value |
 |---|---|
-| App version in `dist/` | `2026.11.30-2048-40638afffe` (built 2026-11-30 20:48 UTC) |
+| App version in `dist/` | V54 · `2026.12.01-1303-c33a8d7033` |
 | Branch | `claude/v53-nov30-local` (pull request #12 into `test/v49-netlify`, open, not merged) |
-| Live site | https://genting-poker-manager-adrian.netlify.app (private, manual deploy of 2026-11-30 20:49 UTC) |
+| Live site | https://genting-poker-manager-adrian.netlify.app (private V53, manual deploy of 2026-11-30 20:49 UTC) |
 
 The live site is **not** connected to GitHub: it was uploaded from the owner's laptop. A push or a merge does not
-change it. `dist/` on this branch is byte-identical to the live site (checked 1 Dec 2026).
+change it. The V53 restore point is tag `v53-restore` at `f223be7`.
 
 ## Features
 
@@ -43,17 +43,33 @@ change it. `dist/` on this branch is byte-identical to the live site (checked 1 
   Initials are pseudonymised, not guaranteed anonymous. The staff view keeps the originals.
 - **Updates:** the running version is shown at the top with CHECK FOR UPDATES / UPDATE NOW (see `docs/UPDATES.md`).
 
+## Official Seat Draw (V54)
+
+Import `Table Number` and `Seat Number` with the qualifier workbook, or open **Official Seat Draw (optional)**
+to upload and map a separate official workbook after importing qualifiers. Review matching and edit only the
+seat data. Select **Seat Draw** or **Generate Both** when all qualified players have valid unique seats.
+Choose Compact, Separate columns or Stacked, then sort by Table & Seat, Alphabetical or Chip Count.
+Final Chip Counts stays available independently. Project history and session backups retain seat data and settings.
+
+For Multiple Flights, use **Flight completion and prize contributions** to confirm flights without imported
+results. Enter a contribution for each completed flight to use the calculated total. An explicit tournament
+Prize pool takes precedence. Test with synthetic data and confirm the casino policy before sharing a real Seat Draw.
+
 ## Run and check
 
 Node >= 22.12 (CI uses 24).
 
 ```
 npm ci
-npm test                       # 164 tests: 158 pass, 6 skipped (need private real workbooks)
+npm test                       # 170 tests: 164 pass, 6 skipped (need private real workbooks)
 node scripts/verify-build.mjs  # every dist/ file must match docs/version49-manifest.json
 npm run build                  # verify-build + compile the authentication functions
 npm start                      # local server for regression checks only - UNPROTECTED, never expose it
 ```
+
+For a private V54 check, run `node server.mjs` from a separate checkout or extracted V54 archive and
+open http://127.0.0.1:3001. This starts a loopback-only server with a browser storage origin separate
+from Netlify. Node 22.12+ is sufficient to run the app. Use synthetic .xls/.xlsx files.
 
 Real-workbook tests read `GENTING_REAL_FIXTURES` from a folder outside the repository. Never commit real player data.
 
@@ -90,3 +106,6 @@ in this repository.
 - **V52** - cleaner Instagram post: three-line header, status row, FLIGHT column, BB heading (PR #11).
 - **V53** - the 30 Nov 2026 version above: country register and SVG flags, flight structure, two logo slots and colour
   source, version stamp and update check, balanced pagination; tests, manifest and gateway adapted (PR #12).
+
+- **V54** - optional official Seat Draw, manual mapping and corrections, poster selection, independent sorting,
+  flight completion and contributions, and shared Prize Pool styling in Full Leaderboard.

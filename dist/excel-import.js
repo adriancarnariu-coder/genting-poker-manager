@@ -14,7 +14,7 @@ export function loadExcelLibrary(){
  if(!library)library=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src=new URL('./vendor/xlsx.full.min.cjs',import.meta.url).href;const timer=setTimeout(()=>{script.remove();reject(Error('The Excel reader could not load. Check the connection and try again.'));},30000);script.onload=()=>{clearTimeout(timer);globalThis.XLSX?resolve(globalThis.XLSX):reject(Error('The Excel reader is unavailable.'));};script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('The Excel reader could not load. Check the connection and try again.'));};document.head.append(script);}).catch(error=>{library=null;throw error;});
  return library;
 }
-export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=readBytes,loadLibrary=loadExcelLibrary,parse,progress=()=>{},workerTimeout=60000}={}){
+export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=readBytes,loadLibrary=loadExcelLibrary,parse,mode,progress=()=>{},workerTimeout=60000}={}){
  if(!/\.(xls|xlsx)$/i.test(file.name))throw Error('Choose an Excel .xls or .xlsx file, not a JPEG or another document.');
  if(file.size>maxBytes)throw Error('The file exceeds 30 MB.');
  progress('Opening file');const bytes=await read(file);
@@ -27,7 +27,7 @@ export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=rea
    const timer=setTimeout(()=>finish({fallback:true}),workerTimeout);
    try{worker=new WorkerClass(new URL('./excel-worker.js',import.meta.url));worker.onmessage=e=>e.data.kind==='reader'?finish({fallback:true}):e.data.error?finish({error:e.data.error}):Array.isArray(e.data.records)?finish({records:e.data.records}):finish({fallback:true});worker.onerror=()=>finish({fallback:true});worker.onmessageerror=()=>finish({fallback:true});
     // Keep the buffer available if this browser needs the main-thread reader.
-    worker.postMessage({bytes,filename:file.name});
+    worker.postMessage({bytes,filename:file.name,mode});
    }catch{finish({fallback:true});}
   });
   if(result.error)throw Error(result.error);
@@ -37,5 +37,5 @@ export async function readExcelFile(file,{WorkerClass=globalThis.Worker,read=rea
  const parseWorkbook=parse||(await import('./model.js')).parseWorkbook;
  // Let the status paint before parsing when a mobile browser cannot run workers.
  await new Promise(resolve=>setTimeout(resolve,0));
- return parseWorkbook(XLSX,bytes,file.name);
+ return parseWorkbook(XLSX,bytes,file.name,mode);
 }

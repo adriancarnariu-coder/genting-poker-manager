@@ -47,6 +47,11 @@ header{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) minm
 
 
 /* Single flight: no flight column in the staff table */
+#seat-mapping label,#flight-completion label {display:inline-flex;align-items:center;gap:.4rem;margin:.25rem .65rem .25rem 0}
+.seat-edit-row {display:grid;grid-template-columns:minmax(10rem,2fr) minmax(7rem,2fr) repeat(2,minmax(4rem,1fr)) auto;align-items:center;gap:.5rem;padding:.4rem 0}
+.seat-edit-row input,.seat-edit-row select {width:100%;min-width:0}
+#seat-issues {max-height:14rem;overflow:auto}
+@media(max-width:640px){.seat-edit-row{grid-template-columns:1fr 1fr}.seat-edit-row strong,.seat-edit-row select{grid-column:1/-1}}
 body.single-flight col.flight-col,body.single-flight #rows td:nth-child(4),body.single-flight thead tr>*:nth-child(4){display:none}
 
 /* Header logos, logo library and Background Studio */

@@ -27,7 +27,7 @@ test('JPEG header: Genting top-left, tournament logo top-right in equal zones, c
   const title=text.filter(t=>t.font.startsWith('800 '));
   assert(['BPS London · Day 2','BPS London Day 2'].includes(title.map(t=>t.value).join(' ')),title.map(t=>t.value).join('|'));
   assert(title.every(t=>t.align==='center'&&t.x===canvas.width/2&&t.x-t.width/2>left.x+left.w&&t.x+t.width/2<right.x));
-  const info=text.find(t=>t.value==='24 Nov 2026 · 18:15');assert(text.some(t=>t.value===n+' qualified'&&t.y>info.y));
+  const info=text.find(t=>t.value===`24 Nov 2026 · 18:15 · ${n} qualified`);
   assert(info);assert(info.y>title.at(-1).y);assert(title[0].y<Math.max(left.y+left.h,right.y+right.h));
   const line=rects.find(r=>r.colour==='#cc1428'&&r.r[3]===2).r;assert(line[1]>info.y+size(info)/2);
   assert(!text.some(t=>/QUALIFIED PLAYER|DAY 2 LEADERBOARD/.test(t.value)));
@@ -39,7 +39,7 @@ test('without a tournament logo Genting stays top-left and the right zone stays 
  const {header,text}=render(20,{name:'Deep Stack',date:'2026-12-03',time:'16:15'});
  assert.equal(header.length,1);assert.equal(header[0].image,genting);assert.equal(header[0].x,40);
  assert(['Deep Stack · Day 2','Deep Stack Day 2'].includes(text.filter(t=>t.font.startsWith('800 ')).map(t=>t.value).join(' ')));
- assert(text.some(t=>t.value==='03 Dec 2026 · 16:15'));assert(text.some(t=>t.value==='20 qualified'));
+ assert(text.some(t=>t.value==='03 Dec 2026 · 16:15 · 20 qualified'));
  assert(!text.some(t=>/chip leader/i.test(t.value)));
 });
 
@@ -58,16 +58,16 @@ test('long titles use at most two lines, shrinking first, and stay between the l
   const [left,right]=header;
   assert(title.every(t=>t.align==='center'&&t.x-t.width/2>=left.x+left.w-1e-6&&t.x+t.width/2<=right.x+1e-6));
   const line=rects.find(r=>r.colour==='#cc1428'&&r.r[3]===2).r;assert(title.every(t=>t.y<line[1]));
-  assert(text.some(t=>t.value==='24 Nov 2026 · 18:15'));assert(text.some(t=>t.value==='60 qualified'));
+  assert(text.some(t=>t.value==='24 Nov 2026 · 18:15 · 60 qualified'));
  }
 });
 
 test('optional header fields leave no stray separators or invented values',()=>{
- const info=r=>r.text.filter(t=>t.font.startsWith('600 ')&&!/qualified|prize pool|[Ff]lights? played|^ +· +$/.test(t.value)).map(t=>t.value);
- assert.deepEqual(info(render(1,{})),[]);
- assert.deepEqual(info(render(1,{date:'2026-12-03'})),['03 Dec 2026']);
- assert.deepEqual(info(render(1,{time:'00:00'})),['00:00']);
- assert.deepEqual(info(render(1,{date:'2026-12-03',time:'23:59'})),['03 Dec 2026 · 23:59']);
+ const info=r=>r.text.filter(t=>t.value.endsWith(' qualified')).map(t=>t.value);
+ assert.deepEqual(info(render(1,{})),['1 qualified']);
+ assert.deepEqual(info(render(1,{date:'2026-12-03'})),['03 Dec 2026 · 1 qualified']);
+ assert.deepEqual(info(render(1,{time:'00:00'})),['00:00 · 1 qualified']);
+ assert.deepEqual(info(render(1,{date:'2026-12-03',time:'23:59'})),['03 Dec 2026 · 23:59 · 1 qualified']);
  assert(render(1,{}).text.some(t=>t.value==='1 qualified'));
  assert.equal(render(1,{}).text.filter(t=>t.font.startsWith('800 ')).map(t=>t.value).join(' '),'Day 2 Leaderboard','no name: generic title');
  for(const r of [render(1,{}),render(1,{date:'2026-12-03'})])assert(!r.text.some(t=>/^ ·|· $|·  ·/.test(t.value)));
@@ -81,10 +81,10 @@ test('invalid entered times block export and valid 24-hour boundaries work',()=>
 
 test('saved colon times and newly entered dot times display identically without changing the time',()=>{for(const [input,expected] of [['18:30','18:30'],['00:00','00:00'],['23:59','23:59'],['18.30','18:30'],['',''],['24.00','24.00']])assert.equal(formatTournamentTime(input),expected);});
 
-test('flights line only while flights are left, under the qualified line',()=>{
+test('remaining flights appear above the table while the event is in progress',()=>{
  const r=render(3,{date:'2026-12-03',flights:'3'});
- const qualified=r.text.find(t=>t.value==='3 qualified'),flights=r.text.find(t=>t.value==='1B, 1C left');
- assert(qualified&&flights);assert.equal(flights.y,qualified.y,'flights remaining on the qualified line');
+ const qualified=r.text.find(t=>t.value==='03 Dec 2026 · 3 qualified'),flights=r.text.find(t=>t.value==='CHIP COUNTS SO FAR · 2 flights remaining');
+ assert(qualified&&flights);assert(flights.y>qualified.y);
  assert(!render(3,{date:'2026-12-03'}).text.some(t=>/^Flights/.test(t.value)),'no total: no line');
  assert(!render(3,{date:'2026-12-03',flights:'1'}).text.some(t=>/^Flights|flights played/.test(t.value)),'all played: no line');
 });

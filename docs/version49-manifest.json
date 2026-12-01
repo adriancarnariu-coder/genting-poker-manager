@@ -1,20 +1,20 @@
 {
-  "version": 49,
+  "version": 54,
   "sourceCommit": "953f8b7253b49e355642cc148f7fe19f030406bf",
   "savedVersionId": "appgprj_6ae9ce1deb6c819190a3bd7303eb7b61~appgver_7446456aae1081918c848e3a822bceff",
   "localArchiveSha256": "ab4a1556762df88b85560eaf346ecae8d8aec0000b984ad97b87569401247219",
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "29d5ce376d25fbbd9b681637f4313ab80de7b2dfd44f4362393cad718c68bafc",
-      "bytes": 73334,
+      "sha256": "cfc5c633d2ca0616c68e3ea8d63f5313f2d0e89b7616cdeddb9152013c350467",
+      "bytes": 85265,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
     {
       "path": "dist/branding.js",
-      "sha256": "aece6f5a413d957d95a09d71dff6a598ce7aea555ab37a39fbd81141b61e4aca",
-      "bytes": 7800,
+      "sha256": "c15b210e387de9b830a9646f21a2b92e80b92ceb58e65d33aa9c84195415af23",
+      "bytes": 8033,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
@@ -48,15 +48,15 @@
     },
     {
       "path": "dist/excel-import.js",
-      "sha256": "f609b3c32ee7b2a0b388d594b81ba0f0680aa1a21e807f97a6a6c9ff5faf96a4",
-      "bytes": 3714,
+      "sha256": "ef8ee7d6208541d9cd896e32b36a67c6f40bac605ead5a0dc6bc77c6fd0b78bc",
+      "bytes": 3729,
       "localDeploymentAssetSha256": "4331c24cd08c69e734276414d64a7f29fdc658163319d06dcc17556f4fe356c3",
       "lineEndingsOnly": true
     },
     {
       "path": "dist/excel-worker.js",
-      "sha256": "5a0bb0c91841f48492a6ed3fff35ca41461c253a74a73240fee50e1392cbf78b",
-      "bytes": 351,
+      "sha256": "d8fa246194cdf7ab716c6e5f24b6ff4ee1dcdc8c8166ff458abc8d0280e96d3d",
+      "bytes": 363,
       "localDeploymentAssetSha256": "5a0bb0c91841f48492a6ed3fff35ca41461c253a74a73240fee50e1392cbf78b",
       "lineEndingsOnly": false
     },
@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "1b6866197bc705445dcd471a57cca56d7e415a7d5064d99366517a4d95b3744e",
-      "bytes": 17564,
+      "sha256": "3327c897d1a441e039b090f09ade7e0133e1ec2db74a1a9ef2de6df3f04866c0",
+      "bytes": 19391,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -1882,8 +1882,8 @@
     },
     {
       "path": "dist/model.js",
-      "sha256": "6256f9aed0dec7dcd306eebd1638528cee68fb034209635b485f3c86c19ce1b4",
-      "bytes": 68372,
+      "sha256": "e65c375b7f3d045694cac24dcb84c992d7d45a95a3a9c92bb9b2e1653a3bd30c",
+      "bytes": 73081,
       "localDeploymentAssetSha256": "b25e2eee2c8c6e4ad1ee821cd25087ccdc413b7abcfe2274be9f34a82ab27271",
       "lineEndingsOnly": false
     },
@@ -1895,16 +1895,21 @@
       "lineEndingsOnly": false
     },
     {
+      "path": "dist/seat-draw.js",
+      "sha256": "0b133a84fb0ea566a7f6af3cd49bf6abafc187e7bb8822aac25780b28b4b5b3a",
+      "bytes": 3597
+    },
+    {
       "path": "dist/session-backup.js",
-      "sha256": "61dfdc6b9494a24937371e10c4af8ba32143ba2392aea9887f83c302f1f02889",
-      "bytes": 5864,
+      "sha256": "4c2bae416698e553b5f32fa4178433d7b49e8674bef9e27365a63cc15ecd34ed",
+      "bytes": 7745,
       "localDeploymentAssetSha256": "c34ad48563a990579247dbdfc0b9c7c27b1f99ef2314e9f068b71a7068de945a",
       "lineEndingsOnly": false
     },
     {
       "path": "dist/style.css",
-      "sha256": "9937f558c3f21f9e1b39946fe96bded2a7ab75d426baf6c3c63faa21dd0d1ae8",
-      "bytes": 16191,
+      "sha256": "27c96c8349642e051015e900f22447cfc13e541aaf8f8b7ee87d568fa7487975",
+      "bytes": 16732,
       "localDeploymentAssetSha256": "b4ccf01d718e2c2e5d1ee079197a7f3b930e7edb7283177b31558718037e3a57",
       "lineEndingsOnly": false
     },
@@ -1948,14 +1953,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "420bee74e3ed2e2334a2c4695027dd5811f4482e9b400c67946f8c36c4dd29c6",
+      "sha256": "e423aaea5d518a9e4c81d41c671c6ad86661d283331887df1bfde6ffd3ee746c",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "16de60a9817d63626580ed916b6acc9ff4b2cf64938bd165c1d1070cb97f0f91",
+      "sha256": "ba3c7a1954815b9f59c07124b138d1ae4e4141fa5e60978cb0ac91e11036db78",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false

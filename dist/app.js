@@ -1,3 +1,4 @@
+import {resolveSeats, seatCells, seatHeaders, sortSeats} from './seat-draw.js';
 import {supportsSaveAs,saveJpegAs} from './jpeg-save-as.js';
 import {displayRows,loadedFlights,readyMessage,uniqueFilename,PRESET_KEY,makePreset,parsePresets,upsertPreset,removePreset} from './view-mode.js';
 import {mountClockPicker} from './clock-picker.js';
@@ -7,7 +8,7 @@ import {readExcelFile,readBytes} from './excel-import.js';
 import {resolveCountry,flagCode,flagUrl,preloadFlags,countryChoices,rememberCountryChoice,UNKNOWN_FLAG_CODE} from './countries.js';
 import {recordStartup,checkForUpdate,applyUpdate} from './updates.js';
 import {visibleCrop,logoKeys,exportFilename,checkLogoFile,displayDate,logoPalette,logoColours,paletteFromHex,baseColour} from './branding.js';
-import {publicRows,staffRows,filterRows,invalidRecords,duplicateGroups,drawLeaderboard,leaderboardPages,layout,exportChecks,dayTheme,DAY_NAMES,dayIndex,exportSummary,flightCount,flightsToPlay,FLIGHT_LETTERS,SOCIAL_FORMATS,socialPages,drawSocial,loadLeaderboardFont,needsConsentReload,normalizeFlight,flightValue,validTournamentTime,formatTournamentTime,duplicateResolved,unresolvedDuplicates,duplicateDecision,sharedPlayerId,highestStack,highestPerPlayerId,qualifiedFrom,text,tournamentStructure} from './model.js';
+import {publicRows,staffRows,filterRows,invalidRecords,duplicateGroups,drawLeaderboard,leaderboardPages,layout,exportChecks,dayTheme,DAY_NAMES,dayIndex,exportSummary,flightCount,flightsToPlay,FLIGHT_LETTERS,SOCIAL_FORMATS,socialPages,drawSocial,loadLeaderboardFont,needsConsentReload,normalizeFlight,flightValue,validTournamentTime,formatTournamentTime,duplicateResolved,droppedKeys,unresolvedDuplicates,duplicateDecision,sharedPlayerId,highestStack,highestPerPlayerId,qualifiedFrom,text,tournamentStructure} from './model.js';
 const $=s=>document.querySelector(s),el=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;},fmt=n=>n.toLocaleString('en-GB');
 // Staff table: flag, original Excel value and, when the country is not recognised for sure, a manual choice that is
 // remembered for the same spelling. The original value is never changed.
@@ -28,6 +29,8 @@ function nationalityCell(value){
  return td;
 }
 let presentation=false;
+let officialSeats=null,seatEdits={},completedFlights=[],flightPrizes={},seatReport,posterSets={},pendingSeatSheets=[];
+const posterType=$('#poster-type'),seatLayout=$('#seat-layout'),seatSort=$('#seat-sort'),previewType=$('#preview-type');
 const structureInput=$('#tournament-structure'),dayInput=$('#tournament-day'),flightNameInput=$('#flight-name');
 // Header logos and colour source. Saved details without a design keep the original look: Genting left, the
 // tournament's saved logo right, background matched to the right logo.
@@ -38,7 +41,8 @@ const LIB_INDEX='logolib:index',libItemKey=id=>'logolib:item:'+id,libCache=new M
 let db,state={revision:0,files:[]},busy=false,undo=null,timer,url,exportRevision=0,storageMode='loading',jpegArtifact=null,jpegPages=[],pageIndex=0,backupUndo=null,pendingBackup=null,backupUrl=null;
 const records=()=>state.files.flatMap(f=>f.records.map(r=>({...r,fileId:f.id,sourceFilename:f.filename})));
 const logo=new Image();logo.src='logo-ui.svg';const responsibleBand=new Image();responsibleBand.src='responsible-gambling.png';
-function invalidate(){exportRevision++;$('#jpeg-save-help').open=false;closeJpegViewer();for(const page of jpegPages.length?jpegPages:[jpegArtifact])retireJpegArtifact(page);jpegPages=[];pageIndex=0;$('#jpeg-pages').hidden=true;jpegArtifact=null;url=null;for(const id of ['download','open-jpeg','share-jpeg','jpeg-save-help'])$('#'+id).hidden=true;$('#download').removeAttribute('href');$('#open-jpeg').removeAttribute('href');$('#jpeg-action-status').textContent='';$('#jpeg').hidden=true;$('#jpeg').removeAttribute('src');$('#export-status').textContent='';}
+function invalidate(){exportRevision++;$('#jpeg-save-help').open=false;closeJpegViewer();for(const page of Object.values(posterSets).flat())retireJpegArtifact(page);
+posterSets={};$('#preview-type-field').hidden=$('#export-both').hidden=true;jpegPages=[];pageIndex=0;$('#jpeg-pages').hidden=true;jpegArtifact=null;url=null;for(const id of ['download','open-jpeg','share-jpeg','jpeg-save-help'])$('#'+id).hidden=true;$('#download').removeAttribute('href');$('#open-jpeg').removeAttribute('href');$('#jpeg-action-status').textContent='';$('#jpeg').hidden=true;$('#jpeg').removeAttribute('src');$('#export-status').textContent='';}
 function changed(){invalidate();$('#policy').checked=false;}
 function closeUndo(){clearTimeout(timer);undo=null;$('#undo-bar').hidden=true;}
 function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='undefined'&&historyReady)queueMicrotask(renderHistory);const all=records(),rows=displayRows(all,presentation),invalid=invalidRecords(all,{structure:structureInput.value}),groups=duplicateGroups(all);$('#loaded-flights').textContent=loadedFlights(all).length?'Qualified from: '+loadedFlights(all).join(' · '):'Qualified from: —';$('#file-summary').textContent=state.files.length+' '+(state.files.length===1?'file':'files')+' · '+rows.length+' qualified '+(rows.length===1?'player':'players');$('#generate').classList.toggle('export-secondary',!!jpegArtifact);$('#file-count').textContent=state.files.length;$('#player-count').textContent=rows.length;$('#chip-total').textContent=fmt(rows.reduce((s,r)=>s+(r.chips||0),0));$('#files').replaceChildren();
@@ -56,6 +60,7 @@ function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='u
  for(const f of state.files){if(f.records.some(needsConsentReload))$('#errors').append(el('p',`${f.filename}: this older import has no saved GDPR/JPOT source. Upload or replace the file to read JPOT; until then, the JPEG uses initials.`));}
  renderDuplicates(groups);
  $('#save-backup').setAttribute('aria-disabled',String(busy||storageMode==='loading'));$('#restore-backup-file').disabled=$('#confirm-backup-restore').disabled=$('#cancel-backup-restore').disabled=$('#undo-backup-restore').disabled=busy||storageMode==='loading';$('#undo-backup-restore').hidden=!backupUndo;
+ updateSeatControls(all);
  $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));
 }
 function confirmReplace(name,existing){try{return window.confirm(`"${name}" is already loaded (${existing.records.length} records).\n\nOK: replace the loaded file.\nCancel: keep both files.`);}catch{return false;}}
@@ -88,7 +93,75 @@ let waitingForFiles=false;const selectionHint='No Excel file was received. Choos
 for(const id of ['search-name','search-nationality','search-flight','search-chips'])$('#'+id).oninput=render;
 $('#presentation-mode').onclick=()=>{presentation=!presentation;document.body.classList.toggle('presentation',presentation);$('#presentation-mode').textContent=presentation?'STAFF VIEW':'PRESENTATION MODE';$('#presentation-mode').setAttribute('aria-pressed',String(presentation));$('#staff-view-note').textContent=presentation?'Presentation view: names as on the JPEG, countries hidden.':'Staff view: full names and countries. On the JPEG, only GDPR = Y or YES shows a full name; others show initials.';$('#search-name').value='';$('#search-nationality').value='';$('#search-nationality').disabled=presentation;render();};
 $('#clear-filters').onclick=()=>{for(const id of ['search-name','search-nationality','search-flight','search-chips'])$('#'+id).value='';render();};
-$('#generate').onclick=async()=>{if(busy)return;validateTournamentTime();if(!validTournamentTime(tournamentTime.value)){invalidate();$('#status').textContent='Choose a valid 24-hour time, or clear the time.';timePickerTrigger.focus();return;}const details={structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,name:tournamentName.value,date:tournamentDate.value,time:tournamentTime.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,prizePool:summaryInputs.prizePool.value,gtd:summaryInputs.gtd.value,firstPrize:summaryInputs.firstPrize.value,minCash:summaryInputs.minCash.value,day2Start:summaryInputs.day2Start.value},revision=exportRevision;busy=true;render();try{try{await logo.decode();}catch{throw Error('Could not load the transparent Genting logo (logo-ui.svg). The JPEG was not generated.');}try{await responsibleBand.decode();}catch{throw Error('Could not load responsible-gambling.png. The JPEG was not generated.');}await loadLeaderboardFont();const headerLogoSlots=await headerSlots();await preloadFlags(publicRows(records()).map(r=>flagCode(r.nationality)));if(!gentingCrop)gentingCrop=visibleCrop(logo);const allRows=publicRows(records()),format=SOCIAL_FORMATS[exportFormat.value],pages=format?socialPages(allRows,format):leaderboardPages(allRows),firstLayout=!format&&pages.length>1?layout(pages[0].length):null,made=[];let size='';for(let i=0;i<pages.length;i++){const page=pages.length>1?{number:i+1,total:pages.length,totalPlayers:allRows.length,measureRows:allRows,sections:firstLayout?.sections,rows:firstLayout?.rows,maxRows:Math.max(...pages.map(p=>p.length))}:undefined;const brandingOptions={slots:headerLogoSlots,gentingCrop,tournamentLogo:brand?{image:brand.image,crop:brand.crop}:undefined,page,theme:exportTheme(details.date),flags:$('#show-flags').checked},canvas=format?drawSocial(document.createElement('canvas'),pages[i],logo,details,responsibleBand,brandingOptions,format):drawLeaderboard(document.createElement('canvas'),pages[i],logo,details,responsibleBand,2,brandingOptions);const filename=exportFilename(details,canvas.width,canvas.height,page);size=`${canvas.width} × ${canvas.height} px`;const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.99));if(!blob)throw Error('The JPEG could not be created at this size. No incomplete image was exported.');let manualUrl='',manualError='';try{manualUrl=await jpegDataUrl(blob);}catch(error){manualError=error.message;}made.push({blob,filename,manualUrl,manualError});}if(revision!==exportRevision){$('#status').textContent='Tournament details changed. Generate the JPEG again.';return;}invalidate();jpegPages=made.map(({blob,filename,manualUrl,manualError})=>{const artifact=createJpegArtifact(blob,{filename});artifact.manualUrl=manualUrl||artifact.url;artifact.manualError=manualError;return artifact;});lastPreview=true;$('#download').hidden=$('#open-jpeg').hidden=$('#jpeg-save-help').hidden=false;$('#share-jpeg').hidden=false;$('#share-jpeg').disabled=false;$('#jpeg').hidden=false;$('#share-jpeg').textContent=jpegPages.length>1?'SAVE & SHARE ALL PAGES':'SAVE & SHARE JPEG';$('#jpeg-pages').hidden=jpegPages.length<2;showPage(0);$('#export-status').textContent=`${readyMessage(allRows.length,jpegPages.length)} · ${size}${jpegPages.length>1?' each':''}`;}catch(e){$('#status').textContent=e.message;}finally{busy=false;render();}};
+$('#generate').onclick=async()=>{
+ if(busy||$('#generate').disabled)return;
+ validateTournamentTime();
+ if(!validTournamentTime(tournamentTime.value)){
+  invalidate();
+  $('#status').textContent='Choose a valid 24-hour time, or clear the time.';
+  timePickerTrigger.focus();
+  return;
+ }
+ const details={
+  ...currentTournament(),prizePool:effectivePrizePool(),
+  completedFlights:flightEvidence().map(row=>normalizeFlight(row.flight)).filter(Boolean)
+ };
+ const revision=exportRevision,format=SOCIAL_FORMATS[exportFormat.value],choice=posterType.value;
+ const seatDisplay=seatLayout.value,sort=seatSort.value,previewChoice=choice==='both'?previewType.value:choice;
+ const source=records(),chipRows=publicRows(source);
+ const types=choice==='both'?['chips','seat']:[choice];
+ const seatRows=types.includes('seat')?sortSeats(publicRows(source,seatReport.assignments),sort):[];
+ busy=true;render();
+ try{
+  try{await logo.decode();}catch{throw Error('Could not load the transparent Genting logo (logo-ui.svg). The JPEG was not generated.');}
+  try{await responsibleBand.decode();}catch{throw Error('Could not load responsible-gambling.png. The JPEG was not generated.');}
+  await loadLeaderboardFont();
+  const slots=await headerSlots();
+  await preloadFlags(chipRows.map(row=>flagCode(row.nationality)));
+  if(!gentingCrop)gentingCrop=visibleCrop(logo);
+  const madeSets={};
+  for(const type of types){
+   const seating=type==='seat',allRows=seating?seatRows:chipRows;
+   const pages=format?socialPages(allRows,format):leaderboardPages(allRows);
+   const firstLayout=!format&&pages.length>1?layout(pages[0].length):null;
+   const maxRows=Math.max(...pages.map(page=>page.length));
+   const made=[];
+   for(const [i,rows] of pages.entries()){
+    if(revision!==exportRevision)throw Error('Tournament details changed. Generate the JPEG again.');
+    const page=pages.length>1?{number:i+1,total:pages.length,totalPlayers:allRows.length,measureRows:allRows,
+     sections:firstLayout?.sections,rows:firstLayout?.rows,maxRows}:undefined;
+    const options={seatLayout:seating?seatDisplay:null,slots,gentingCrop,page,theme:exportTheme(details.date),
+     tournamentLogo:brand?{image:brand.image,crop:brand.crop}:undefined,flags:$('#show-flags').checked};
+    const target=document.createElement('canvas');
+    const canvas=format?drawSocial(target,rows,logo,details,responsibleBand,options,format)
+     :drawLeaderboard(target,rows,logo,details,responsibleBand,2,options);
+    const filename=exportFilename(details,canvas.width,canvas.height,page,type),size=`${canvas.width} × ${canvas.height} px`;
+    const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.99));
+    if(!blob)throw Error('The JPEG could not be created at this size. No incomplete image was exported.');
+    let manualUrl='',manualError='';
+    try{manualUrl=await jpegDataUrl(blob);}catch(error){manualError=error.message;}
+    made.push({blob,filename,manualUrl,manualError,size});
+   }
+   madeSets[type]=made;
+  }
+  if(revision!==exportRevision)throw Error('Tournament details changed. Generate the JPEG again.');
+  invalidate();
+  posterSets=Object.fromEntries(Object.entries(madeSets).map(([type,made])=>[type,made.map(({blob,filename,manualUrl,manualError,size})=>{
+   const artifact=createJpegArtifact(blob,{filename});
+   artifact.manualUrl=manualUrl||artifact.url;artifact.manualError=manualError;artifact.size=size;
+   return artifact;
+  })]));
+  previewType.value=previewChoice;
+  $('#preview-type-field').hidden=$('#export-both').hidden=choice!=='both';
+  jpegPages=posterSets[previewChoice];
+  lastPreview=true;
+  for(const id of ['download','open-jpeg','jpeg-save-help','share-jpeg','jpeg'])$('#'+id).hidden=false;
+  $('#share-jpeg').disabled=false;
+  $('#jpeg-pages').hidden=jpegPages.length<2;
+  showPage(0);
+ }catch(error){$('#status').textContent=error.message;}
+ finally{busy=false;render();}
+};
 render();try{db=await new Promise((resolve,reject)=>{let finished=false;const timer=setTimeout(()=>{finished=true;reject(Error('Storage timed out.'));},8000),r=indexedDB.open('genting-manager-rebuilt',1);r.onupgradeneeded=()=>r.result.createObjectStore('state');r.onsuccess=()=>{if(finished){r.result.close();return;}finished=true;clearTimeout(timer);resolve(r.result);};r.onerror=r.onblocked=()=>{finished=true;clearTimeout(timer);reject(r.error||Error('Storage is blocked.'));};});state=await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('Storage timed out.')),8000),r=db.transaction('state').objectStore('state').get('workspace');r.onsuccess=()=>{clearTimeout(timer);resolve(r.result||{revision:0,files:[]});};r.onerror=()=>{clearTimeout(timer);reject(r.error);};});storageMode='saved';if(state.files.length)$('#status').textContent='Previously uploaded files have been restored.';}catch{db?.close();db=null;storageMode='session';$('#storage-notice').hidden=false;$('#storage-notice').textContent='Temporary session: browser storage is unavailable. You can import and export, but these files will not be kept after closing or reloading this page. Existing saved files have not been changed.';}render();
 
 // Tournament details remain browser-local and are read at generation time.
@@ -97,8 +170,8 @@ function syncTimeSelectors(value){tournamentTime.value=formatTournamentTime(valu
 
 function displayTournamentDate(){const value=tournamentDate.value;$('#tournament-date-display').textContent=value?value.split('-').reverse().join('/'):'DD/MM/YYYY';}
 function validateTournamentTime(){const invalid=!!tournamentTime.value&&!validTournamentTime(tournamentTime.value);timePickerTrigger.setAttribute('aria-invalid',String(invalid));tournamentTime.setCustomValidity(invalid?'Choose a valid 24-hour time, or clear the time.':'');$('#tournament-time-error').hidden=!invalid;$('#tournament-time-error').textContent=invalid?'Choose a valid 24-hour time, or clear the time.':'';}
-function saveTournamentDetails(){queueMicrotask(updateExportChecks);scheduleBrand();invalidate();tournamentTime.value=formatTournamentTime(tournamentTime.value);displayTournamentDate();validateTournamentTime();try{localStorage.setItem(tournamentKey,JSON.stringify({structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,design:JSON.stringify(design),name:tournamentName.value,date:tournamentDate.value,time:tournamentTime.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,prizePool:summaryInputs.prizePool.value,gtd:summaryInputs.gtd.value,firstPrize:summaryInputs.firstPrize.value,minCash:summaryInputs.minCash.value,day2Start:summaryInputs.day2Start.value}));$('#tournament-storage-error').hidden=true;}catch{$('#tournament-storage-error').textContent='Tournament details could not be saved in this browser.';$('#tournament-storage-error').hidden=false;}}
-try{const saved=JSON.parse(localStorage.getItem(tournamentKey)||'{}');if(saved&&typeof saved==='object'){if(typeof saved.name==='string')tournamentName.value=saved.name;if(typeof saved.day==='string')dayInput.value=saved.day;if(typeof saved.flightName==='string')flightNameInput.value=saved.flightName;design=parseDesign(saved.design);if(typeof saved.date==='string')tournamentDate.value=saved.date;if(typeof saved.paid==='string')placesPaidInput.value=saved.paid;if(typeof saved.flights==='string')flightsInput.value=saved.flights;structureInput.value=tournamentStructure(saved);if(typeof saved.bb==='string')bigBlindInput.value=saved.bb;for(const [key,input] of Object.entries(summaryInputs))if(typeof saved[key]==='string')input.value=saved[key];if(typeof saved.time==='string'){tournamentTime.value=formatTournamentTime(saved.time);if(tournamentTime.value!==saved.time)localStorage.setItem(tournamentKey,JSON.stringify({...saved,time:tournamentTime.value}));}}}catch{}
+function saveTournamentDetails(){queueMicrotask(updateExportChecks);scheduleBrand();invalidate();tournamentTime.value=formatTournamentTime(tournamentTime.value);displayTournamentDate();validateTournamentTime();try{localStorage.setItem(tournamentKey,JSON.stringify({...v54Details(),structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,design:JSON.stringify(design),name:tournamentName.value,date:tournamentDate.value,time:tournamentTime.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,prizePool:summaryInputs.prizePool.value,gtd:summaryInputs.gtd.value,firstPrize:summaryInputs.firstPrize.value,minCash:summaryInputs.minCash.value,day2Start:summaryInputs.day2Start.value}));$('#tournament-storage-error').hidden=true;}catch{$('#tournament-storage-error').textContent='Tournament details could not be saved in this browser.';$('#tournament-storage-error').hidden=false;}}
+try{const saved=JSON.parse(localStorage.getItem(tournamentKey)||'{}');if(saved&&typeof saved==='object'){restoreV54(saved);if(typeof saved.name==='string')tournamentName.value=saved.name;if(typeof saved.day==='string')dayInput.value=saved.day;if(typeof saved.flightName==='string')flightNameInput.value=saved.flightName;design=parseDesign(saved.design);if(typeof saved.date==='string')tournamentDate.value=saved.date;if(typeof saved.paid==='string')placesPaidInput.value=saved.paid;if(typeof saved.flights==='string')flightsInput.value=saved.flights;structureInput.value=tournamentStructure(saved);if(typeof saved.bb==='string')bigBlindInput.value=saved.bb;for(const [key,input] of Object.entries(summaryInputs))if(typeof saved[key]==='string')input.value=saved[key];if(typeof saved.time==='string'){tournamentTime.value=formatTournamentTime(saved.time);if(tournamentTime.value!==saved.time)localStorage.setItem(tournamentKey,JSON.stringify({...saved,time:tournamentTime.value}));}}}catch{}
 syncTimeSelectors(tournamentTime.value);displayTournamentDate();validateTournamentTime();
 for(const input of [tournamentName,tournamentDate,placesPaidInput,flightsInput,bigBlindInput,...Object.values(summaryInputs)]){input.addEventListener('input',saveTournamentDetails);input.addEventListener('change',saveTournamentDetails);}
 // Tournament structure: Single flight hides every flight field and column; Multiple flights shows them.
@@ -121,10 +194,186 @@ $('#viewer-share').onclick=()=>$('#share-jpeg').click();
 $('#jpeg-viewer-image').onerror=()=>{$('#jpeg-viewer-status').textContent='This browser could not display the manual-save image. Use the leaderboard preview, or open the app in Chrome and generate the JPEG there.';};
 $('#share-jpeg').onclick=async()=>{const active=jpegPages.length>1?sharedPages():jpegArtifact;if(!active)return;if(!active.canShare){$('#open-jpeg').click();$('#jpeg-viewer-status').textContent='File sharing is unavailable in this browser. Touch and hold the image to save it, then attach the saved JPEG in your chosen app. For native sharing, open the app in Chrome and generate the JPEG there.';return;}$('#share-jpeg').disabled=true;$('#jpeg-action-status').textContent='Choose a destination in the system sharing menu.';const result=await shareJpegArtifact(active);if(jpegArtifact===active||jpegPages.includes(active.current)){if(result.state==='error'||result.state==='unavailable'){$('#open-jpeg').click();$('#jpeg-viewer-status').textContent=result.message;}$('#jpeg-action-status').textContent=result.message;$('#share-jpeg').disabled=false;}};
 
+
+function v54Details(){
+ return {officialSeats,seatEdits,completedFlights,flightPrizes,posterType:posterType.value,seatLayout:seatLayout.value,seatSort:seatSort.value,
+  exportFormat:$('#export-format').value,showFlags:$('#show-flags').checked,backgroundStyle:$('#background-style').value};
+}
+function restoreV54(value){
+ officialSeats=Array.isArray(value.officialSeats)?value.officialSeats:null;
+ seatEdits=value.seatEdits??{};
+ completedFlights=Array.isArray(value.completedFlights)?value.completedFlights:[];
+ flightPrizes=value.flightPrizes??{};
+ posterType.value=['seat','both'].includes(value.posterType)?value.posterType:'chips';
+ seatLayout.value=['separate','stacked'].includes(value.seatLayout)?value.seatLayout:'compact';
+ seatSort.value=['name','chips'].includes(value.seatSort)?value.seatSort:'table';
+ $('#export-format').value=['leaderboard','story'].includes(value.exportFormat)?value.exportFormat:'square';
+ $('#show-flags').checked=value.showFlags!==false;
+ $('#background-style').value=value.backgroundStyle==='default'?'default':'logo';
+}
+function effectivePrizePool(){
+ const manual=summaryInputs.prizePool.value;
+ if(manual.trim()||structureInput.value!=='multiple')return manual;
+ const count=flightCount(flightsInput.value);
+ const waiting=new Set(flightsToPlay(count,flightEvidence()));
+ const completed=[...FLIGHT_LETTERS.slice(0,count)].filter(flight=>!waiting.has(flight));
+ const values=completed.map(flight=>String(flightPrizes[flight]??'').replace(/[£,\s]/g,''));
+ if(!values.length||values.some(value=>!/^\d{1,9}(\.\d{1,2})?$/.test(value)))return '';
+ return (values.reduce((sum,value)=>sum+Math.round(Number(value)*100),0)/100).toFixed(2);
+}
+function flightEvidence(){
+ return [...records().map(row=>({flight:flightValue(row)})),...completedFlights.map(flight=>({flight}))];
+}
+function renderCompletion(){
+ const panel=$('#flight-completion'),box=$('#flight-completion-fields'),count=flightCount(flightsInput.value);
+ panel.hidden=structureInput.value!=='multiple'||!count;
+ box.replaceChildren();
+ if(panel.hidden)return;
+ const imported=new Set(records().map(row=>normalizeFlight(flightValue(row))));
+ box.append(el('p','Confirm flights with no imported results. For an automatic total, enter the contribution for each completed flight, including zero. A tournament Prize pool entered above takes priority.'));
+ for(const flight of FLIGHT_LETTERS.slice(0,count)){
+  const check=document.createElement('input'),label=el('label','');
+  check.type='checkbox';check.checked=imported.has(flight)||completedFlights.includes(flight);check.disabled=imported.has(flight);
+  check.onchange=()=>{
+   completedFlights=completedFlights.filter(value=>value!==flight);
+   if(check.checked)completedFlights.push(flight);
+   saveTournamentDetails();
+  };
+  label.append(check,'1'+flight);
+  const amount=document.createElement('input');
+  amount.type='text';amount.inputMode='decimal';amount.setAttribute('aria-label',`Flight 1${flight} prize contribution`);
+  amount.value=flightPrizes[flight]??'';
+  amount.onchange=()=>{flightPrizes={...flightPrizes,[flight]:amount.value.trim()};saveTournamentDetails();};
+  label.append(amount);box.append(label);
+ }
+}
+function seatPlayers(all){
+ const dropped=droppedKeys(all);
+ return all.filter(row=>row.qualified&&!dropped.has(row.key));
+}
+function updateSeatControls(all){
+ const players=seatPlayers(all);
+ seatReport=resolveSeats(players,officialSeats,seatEdits);
+ const ready=seatReport.ready&&!unresolvedDuplicates(all).length;
+ for(const option of [...posterType.options].slice(1))option.disabled=!ready;
+ $('#seat-options').hidden=!ready||posterType.value==='chips';
+ $('#seat-upload').disabled=busy||storageMode==='loading';
+ $('#seat-clear').hidden=officialSeats===null;
+ $('#seat-review').hidden=!seatReport.imported;
+ const issues=$('#seat-issues');
+ issues.hidden=!seatReport.issues.length;
+ issues.replaceChildren(...seatReport.issues.map(message=>el('li',message)));
+ $('#generate').textContent=ready?({seat:'GENERATE SEAT DRAW',both:'GENERATE BOTH',chips:'GENERATE LEADERBOARD'})[posterType.value]:'GENERATE LEADERBOARD';
+ if(storageMode!=='loading'&&!busy&&posterType.value!=='chips'&&!ready)posterType.value='chips';
+ if($('#seat-review').open)renderSeatEditor(players);
+}
+function renderSeatEditor(players){
+ const editor=$('#seat-editor');
+ editor.replaceChildren();
+ if(!seatReport.source)return;
+ seatReport.source.forEach((row,index)=>{
+  const editKey=officialSeats===null?row.key:index;
+  const values={...row,...seatEdits[editKey]};
+  const line=el('div','');line.className='seat-edit-row';
+  const label=values.name||values.playerId||`Row ${index+1}`;
+  const player=document.createElement('select');player.setAttribute('aria-label',`Match player for ${label}`);
+  const choices=[['','Automatic match'],...players.map(p=>[p.key,p.originalName+(p.playerId?' · '+p.playerId:'')])];
+  for(const [value,name] of choices)player.add(new Option(name,value));
+  player.value=seatEdits[editKey]?.key||'';
+  if(officialSeats===null)player.hidden=true;
+  const inputs=['table','seat'].map(key=>{
+   const input=document.createElement('input');
+   input.inputMode='numeric';input.placeholder=key==='table'?'Table Number':'Seat Number';input.value=String(values[key]??'');input.setAttribute('aria-label',`${key} for ${label}`);
+   return input;
+  });
+  const skip=document.createElement('input');skip.type='checkbox';skip.checked=!!values.skip;
+  const skipLabel=el('label','');skipLabel.append(skip,' Ignore row');
+  skipLabel.hidden=officialSeats===null;
+  const apply=el('button','Apply');apply.type='button';
+  apply.onclick=()=>{
+   const edited={table:inputs[0].value.trim(),seat:inputs[1].value.trim()};
+   if(officialSeats===null)edited.key=row.key;
+   else {edited.skip=skip.checked;if(player.value)edited.key=player.value;}
+   seatEdits={...seatEdits,[editKey]:edited};
+   saveTournamentDetails();refreshPreview();
+  };
+  line.append(el('strong',label),player,...inputs,skipLabel,apply);
+  editor.append(line);
+ });
+ if(officialSeats!==null&&players.some(player=>!seatReport.assignments.has(player.key))){
+  const add=el('button','ADD OFFICIAL ASSIGNMENT');add.type='button';
+  add.onclick=()=>{
+   const player=players.find(item=>!seatReport.assignments.has(item.key));
+   const index=officialSeats.length;
+   officialSeats=[...officialSeats,{playerId:player.playerId||'',name:player.originalName,table:'',seat:''}];
+   seatEdits={...seatEdits,[index]:{key:player.key,table:'',seat:''}};
+   saveTournamentDetails();refreshPreview();
+  };
+  editor.append(add);
+ }
+}
+$('#seat-review').ontoggle=()=>{if($('#seat-review').open&&seatReport)renderSeatEditor(seatPlayers(records()));};
+
+function renderSeatMapping(sheetIndex=0,headerIndex=0){
+ const box=$('#seat-mapping'),sheet=pendingSeatSheets[sheetIndex],headers=sheet.rows[headerIndex]??[];
+ box.hidden=false;box.replaceChildren();
+ const select=(label,items,index,onchange)=>{
+  const input=document.createElement('select');
+  items.forEach(([name,value])=>input.add(new Option(name,value)));
+  input.value=String(index);
+  if(onchange)input.onchange=()=>onchange(Number(input.value));
+  const field=el('label',label);field.append(input);box.append(field);return input;
+ };
+ select('Worksheet',pendingSeatSheets.map((item,index)=>[item.sheet,index]),sheetIndex,value=>renderSeatMapping(value));
+ select('Header row',sheet.rows.slice(0,40).map((row,index)=>[`Row ${index+1}: ${row.filter(Boolean).slice(0,5).join(' · ')}`,index]),headerIndex,value=>renderSeatMapping(sheetIndex,value));
+ const choices=headers.map((name,index)=>[`${index+1}: ${name||'(blank)'}`,index]);
+ const labels={playerId:'Player ID',name:'Player Name',table:'Table Number',seat:'Seat Number'};
+ const columns=Object.fromEntries(Object.entries(seatHeaders).map(([key,aliases])=>{
+  const candidates=headers.flatMap((value,index)=>aliases.includes(String(value).toLowerCase().replace(/[^a-z0-9]/g,''))?[index]:[]);
+  return [key,select(labels[key],[['Choose column',-1],...choices],candidates.length===1?candidates[0]:-1)];
+ }));
+ const apply=el('button','USE OFFICIAL SEATS');apply.type='button';box.append(apply);
+ apply.onclick=()=>{
+  const mapping=Object.fromEntries(Object.entries(columns).map(([key,input])=>[key,Number(input.value)]));
+  const chosen=Object.values(mapping).filter(value=>value>=0);
+  if(mapping.table<0||mapping.seat<0||(mapping.playerId<0&&mapping.name<0)||new Set(chosen).size!==chosen.length){
+   $('#seat-status').textContent='Choose distinct columns for Table, Seat and Player ID or Name.';return;
+  }
+  const rows=sheet.rows.slice(headerIndex+1).filter(row=>chosen.some(index=>text(row[index]))).map(row=>seatCells(row,mapping));
+  if(!rows.length){$('#seat-status').textContent='No seat assignments found below this header.';return;}
+  if(rows.some(row=>Object.values(row).some(value=>value.length>1024))){$('#seat-status').textContent='A selected seat field exceeds 1,024 characters. Check the selected columns.';return;}
+  officialSeats=rows;seatEdits={};pendingSeatSheets=[];box.hidden=true;box.replaceChildren();
+  $('#seat-status').textContent=`Imported ${rows.length} official seat assignments.`;
+  $('#policy').checked=false;saveTournamentDetails();render();
+ };
+}
+$('#seat-upload').onchange=async event=>{
+ const file=event.target.files?.[0];event.target.value='';
+ if(!file||busy)return;
+ busy=true;render();$('#seat-status').textContent='Reading official Seat Draw…';
+ try{
+  pendingSeatSheets=await readExcelFile(file,{mode:'seat'});
+  renderSeatMapping();
+  $('#seat-status').textContent='Review the worksheet and column mapping.';
+ }catch(error){$('#seat-status').textContent=error.message;}
+ finally{busy=false;render();}
+};
+$('#seat-clear').onclick=()=>{
+ officialSeats=null;seatEdits={};$('#seat-status').textContent='Separate Seat Draw removed.';
+ saveTournamentDetails();refreshPreview();
+};
+for(const select of [posterType,seatLayout,seatSort,$('#export-format'),$('#show-flags'),$('#background-style')]){
+ select.addEventListener('change',()=>{saveTournamentDetails();refreshPreview();});
+}
+previewType.onchange=()=>{
+ closeJpegViewer();jpegPages=posterSets[previewType.value];$('#jpeg-pages').hidden=jpegPages.length<2;showPage(0);
+};
+$('#export-both').onclick=()=>downloadPages(Object.values(posterSets).flat());
+
 // Prize pool status saved with the tournament: final for a single flight or once every scheduled flight is imported.
-function prizePoolStatus(){if(structureInput.value!=='multiple')return 'final';const total=flightCount(flightsInput.value);return total&&!flightsToPlay(total,publicRows(records())).length?'final':'pending';}
-function currentTournament(){return {prizePoolStatus:prizePoolStatus(),structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,design:JSON.stringify(design),name:tournamentName.value,date:tournamentDate.value,time:tournamentTime.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,prizePool:summaryInputs.prizePool.value,gtd:summaryInputs.gtd.value,firstPrize:summaryInputs.firstPrize.value,minCash:summaryInputs.minCash.value,day2Start:summaryInputs.day2Start.value};}
-function applyBackupTournament(value){structureInput.value=tournamentStructure(value);applyStructure();dayInput.value=value.day??'';flightNameInput.value=value.flightName??'';design=parseDesign(value.design);renderDesign();refreshSlots();tournamentName.value=value.name;tournamentDate.value=value.date;placesPaidInput.value=value.paid??'';flightsInput.value=value.flights??'';bigBlindInput.value=value.bb??'';for(const key of ['prizePool','gtd','firstPrize','minCash','day2Start'])summaryInputs[key].value=value[key]??'';syncTimeSelectors(value.time);saveTournamentDetails();}
+function prizePoolStatus(){if(structureInput.value!=='multiple')return 'final';const total=flightCount(flightsInput.value);return total&&!flightsToPlay(total,flightEvidence()).length?'final':'pending';}
+function currentTournament(){return {...v54Details(),prizePoolStatus:prizePoolStatus(),structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,design:JSON.stringify(design),name:tournamentName.value,date:tournamentDate.value,time:tournamentTime.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,prizePool:summaryInputs.prizePool.value,gtd:summaryInputs.gtd.value,firstPrize:summaryInputs.firstPrize.value,minCash:summaryInputs.minCash.value,day2Start:summaryInputs.day2Start.value};}
+function applyBackupTournament(value){restoreV54(value);structureInput.value=tournamentStructure(value);applyStructure();dayInput.value=value.day??'';flightNameInput.value=value.flightName??'';design=parseDesign(value.design);renderDesign();refreshSlots();tournamentName.value=value.name;tournamentDate.value=value.date;placesPaidInput.value=value.paid??'';flightsInput.value=value.flights??'';bigBlindInput.value=value.bb??'';for(const key of ['prizePool','gtd','firstPrize','minCash','day2Start'])summaryInputs[key].value=value[key]??'';syncTimeSelectors(value.time);saveTournamentDetails();}
 function clearBackupReview(){pendingBackup=null;$('#backup-review').hidden=true;$('#restore-backup-file').value='';}
 $('#save-backup').onclick=e=>{if(busy||storageMode==='loading'){e.preventDefault();return;}try{const value=serializeSessionBackup(state.files,currentTournament());if(backupUrl){const old=backupUrl;setTimeout(()=>URL.revokeObjectURL(old),300000);}backupUrl=URL.createObjectURL(new Blob([value],{type:'application/json'}));e.currentTarget.href=backupUrl;$('#backup-status').textContent='Backup download requested. Transfer genting-session-backup.json to your other device, then choose RESTORE BACKUP there.';}catch(error){e.preventDefault();$('#backup-status').textContent=error.message;}};
 $('#restore-backup-file').onchange=async e=>{const file=e.target.files?.[0];if(!file||busy)return;clearBackupReview();busy=true;render();try{if(file.size>backupLimit)throw Error('The backup exceeds 30 MB.');const bytes=await readBytes(file);const backup=parseSessionBackup(new TextDecoder('utf-8',{fatal:true}).decode(bytes)),summary=backupSummary(backup);pendingBackup=backup;$('#backup-review-text').textContent=`${file.name}: ${summary.files} files · ${summary.records} records · ${summary.qualified} qualified. Restoring replaces the current ${state.files.length} files and tournament details. UNDO RESTORE is available until the next file change.`;$('#backup-review').hidden=false;$('#backup-status').textContent='Backup validated. Review before restoring.';}catch(error){$('#backup-status').textContent=file.name+': '+error.message+' Existing files have been kept.';}finally{busy=false;render();}};
@@ -194,21 +443,22 @@ function frameHeaderLogo(crop){
 logo.decode().then(()=>{gentingCrop=visibleCrop(logo);frameHeaderLogo(gentingCrop);}).catch(()=>{});
 renderBrand();loadBrand();
 // V51 multi-page export: page switcher, download all pages, share all pages in one go.
-function showPage(i){if(!jpegPages.length)return;pageIndex=Math.max(0,Math.min(jpegPages.length-1,i));jpegArtifact=jpegPages[pageIndex];url=jpegArtifact.url;$('#download').href=url;$('#download').download=$('#viewer-download').download=jpegArtifact.filename;$('#download').textContent=jpegPages.length>1?`DOWNLOAD PAGE ${pageIndex+1}`:'DOWNLOAD JPEG';$('#jpeg').src=jpegArtifact.manualUrl;$('#jpeg').alt=jpegPages.length>1?`Public JPEG preview, page ${pageIndex+1} of ${jpegPages.length}`:'Public JPEG preview';$('#page-label').textContent=`Page ${pageIndex+1} of ${jpegPages.length}`;$('#page-prev').disabled=pageIndex===0;$('#page-next').disabled=pageIndex===jpegPages.length-1;}
+function showPage(i){if(!jpegPages.length)return;pageIndex=Math.max(0,Math.min(jpegPages.length-1,i));jpegArtifact=jpegPages[pageIndex];url=jpegArtifact.url;$('#download').href=url;$('#download').download=$('#viewer-download').download=jpegArtifact.filename;$('#download').textContent=jpegPages.length>1?`DOWNLOAD PAGE ${pageIndex+1}`:'DOWNLOAD JPEG';$('#jpeg').src=jpegArtifact.manualUrl;$('#jpeg').alt=jpegPages.length>1?`Public JPEG preview, page ${pageIndex+1} of ${jpegPages.length}`:'Public JPEG preview';$('#share-jpeg').textContent=jpegPages.length>1?'SAVE & SHARE ALL PAGES':'SAVE & SHARE JPEG';$('#page-label').textContent=`Page ${pageIndex+1} of ${jpegPages.length}`;$('#export-status').textContent=`${readyMessage(publicRows(records()).length,jpegPages.length)} · ${jpegArtifact.size}${jpegPages.length>1?' each':''}`;$('#page-prev').disabled=pageIndex===0;$('#page-next').disabled=pageIndex===jpegPages.length-1;}
 function sharedPages(){const files=jpegPages.map(p=>p.file).filter(Boolean);let canShare=false;try{canShare=files.length===jpegPages.length&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files});}catch{canShare=false;}return {files,file:files[0],canShare,current:jpegArtifact};}
-const exportFormat=$('#export-format');try{const saved=localStorage.getItem('genting-export-format-v2');if(saved&&[...exportFormat.options].some(o=>o.value===saved))exportFormat.value=saved;}catch{}
-exportFormat.addEventListener('change',()=>{try{localStorage.setItem('genting-export-format-v2',exportFormat.value);}catch{}invalidate();render();});
+const exportFormat=$('#export-format');try{const saved=localStorage.getItem('genting-export-format-v2');if(!JSON.parse(localStorage.getItem(tournamentKey)||'{}').exportFormat&&saved&&[...exportFormat.options].some(o=>o.value===saved))exportFormat.value=saved;}catch{}
+exportFormat.addEventListener('change',()=>{try{localStorage.setItem('genting-export-format-v2',exportFormat.value);}catch{}});
 $('#page-prev').onclick=()=>showPage(pageIndex-1);
 $('#page-next').onclick=()=>showPage(pageIndex+1);
-$('#download-all').onclick=async()=>{const pages=jpegPages.slice();if(!pages.length)return;$('#download-all').disabled=true;$('#jpeg-action-status').textContent=`Downloading ${pages.length} pages. If the browser asks, allow multiple downloads.`;for(const page of pages){if(!jpegPages.includes(page))break;const a=document.createElement('a');a.href=page.url;a.download=page.filename;document.body.append(a);a.click();a.remove();page.handedOff=true;await new Promise(resolve=>setTimeout(resolve,500));}$('#download-all').disabled=false;if(pages.every(p=>jpegPages.includes(p)))$('#jpeg-action-status').textContent=`Download requested for ${pages.length} pages. Check Downloads.`;};
+$('#download-all').onclick=()=>downloadPages(jpegPages.slice());
+async function downloadPages(pages){if(!pages.length)return;$('#download-all').disabled=true;$('#jpeg-action-status').textContent=`Downloading ${pages.length} pages. If the browser asks, allow multiple downloads.`;for(const page of pages){if(!Object.values(posterSets).flat().includes(page))break;const a=document.createElement('a');a.href=page.url;a.download=page.filename;document.body.append(a);a.click();a.remove();page.handedOff=true;await new Promise(resolve=>setTimeout(resolve,500));}$('#download-all').disabled=false;if(pages.every(p=>Object.values(posterSets).flat().includes(p)))$('#jpeg-action-status').textContent=`Download requested for ${pages.length} pages. Check Downloads.`;}
 // V51 checks before export: warnings above GENERATE, updated whenever the details or the players change.
-function updateExportChecks(){const box=$('#export-checks');if(!box||!checksReady)return;const details={structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,name:tournamentName.value,date:tournamentDate.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,...Object.fromEntries(Object.entries(summaryInputs).map(([key,input])=>[key,input.value]))};const list=records().length?exportChecks(details,publicRows(records())):[];box.replaceChildren(...list.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));box.hidden=!list.length;updateFlightStatus();updateExportSummary();}
+function updateExportChecks(){const box=$('#export-checks');if(!box||!checksReady)return;const details={structure:structureInput.value,day:dayInput.value,flightName:flightNameInput.value,name:tournamentName.value,date:tournamentDate.value,paid:placesPaidInput.value,flights:flightsInput.value,bb:bigBlindInput.value,...Object.fromEntries(Object.entries(summaryInputs).map(([key,input])=>[key,input.value]))};const list=records().length?exportChecks(details,publicRows(records())):[];box.replaceChildren(...list.map(message=>{const item=document.createElement('li');item.textContent=message;return item;}));box.hidden=!list.length;updateFlightStatus();renderCompletion();updateExportSummary();}
 // Summary above the export: players and chips per flight, full names vs initials on the JPEG.
 function updateExportSummary(){const box=$('#export-summary');if(!box)return;const all=records();if(!all.length){box.hidden=true;box.replaceChildren();return;}const s=exportSummary(all),n=v=>v.toLocaleString('en-GB'),cell=(tag,value)=>{const c=document.createElement(tag);c.textContent=value;return c;},row=(cells,tag='td')=>{const tr=document.createElement('tr');tr.append(...cells.map(v=>cell(tag,v)));return tr;};
  const table=document.createElement('table'),head=document.createElement('thead'),body=document.createElement('tbody'),foot=document.createElement('tfoot');head.append(row(['Flight','Players','Chips'],'th'));body.append(...(structureInput.value==='single'?[]:s.flights.map(f=>row([f.flight,n(f.players),n(f.chips)]))));foot.append(row(['Total',n(s.players),n(s.chips)]));table.append(head,body,foot);
  const names=cell('p',`Names on the JPEG: ${n(s.fullNames)} in full · ${n(s.initials)} as initials (no GDPR consent)`);box.replaceChildren(cell('h3','Before you export'),table,names);box.hidden=false;}
 // Under the Flights field: which flights have qualified players and which are still to play.
-function updateFlightStatus(){const out=$('#flights-status');if(!out)return;if(structureInput.value==='single'){out.textContent='';return;}const total=flightCount(flightsInput.value);if(!total){out.textContent='';return;}const rows=publicRows(records()),toPlay=flightsToPlay(total,rows),played=[...FLIGHT_LETTERS.slice(0,total)].filter(letter=>!toPlay.includes(letter));out.textContent=(played.length?'Played: 1'+played.join(', 1'):'None played yet')+(toPlay.length?' · To play: 1'+toPlay.join(', 1'):' · All flights played');}
+function updateFlightStatus(){const out=$('#flights-status');if(!out)return;if(structureInput.value==='single'){out.textContent='';return;}const total=flightCount(flightsInput.value);if(!total){out.textContent='';return;}const toPlay=flightsToPlay(total,flightEvidence()),played=[...FLIGHT_LETTERS.slice(0,total)].filter(letter=>!toPlay.includes(letter));out.textContent=(played.length?'Played: 1'+played.join(', 1'):'None played yet')+(toPlay.length?' · To play: 1'+toPlay.join(', 1'):' · All flights played');}
 var checksReady=true;updateExportChecks();
 // V51 drag and drop on desktop: files dropped anywhere on the upload panel are imported like picked files.
 // The native file input stays directly tappable (required on Android); a drop on the input itself is left to the browser.
@@ -294,7 +544,7 @@ function updateBackgroundNote(){const note=$('#background-note');if(!note)return
 backgroundSelect.addEventListener('change',()=>{try{localStorage.setItem('genting-background-style-v2',backgroundSelect.value);}catch{}invalidate();render();updateBackgroundNote();});
 tournamentDate.addEventListener('change',updateBackgroundNote);setInterval(()=>{if(backgroundSelect.value==='logo')updateBackgroundNote();},1500);updateBackgroundNote();
 // V51 flags toggle (remembered in this browser).
-{const box=$('#show-flags');try{const saved=localStorage.getItem('genting-show-flags');if(saved==='0')box.checked=false;}catch{}box.addEventListener('change',()=>{try{localStorage.setItem('genting-show-flags',box.checked?'1':'0');}catch{}invalidate();render();});}
+{const box=$('#show-flags');try{const saved=localStorage.getItem('genting-show-flags');if(!('showFlags' in JSON.parse(localStorage.getItem(tournamentKey)||'{}'))&&saved==='0')box.checked=false;}catch{}box.addEventListener('change',()=>{try{localStorage.setItem('genting-show-flags',box.checked?'1':'0');}catch{}});}
 
 // ---------- Check for updates: compares this code's version with the published version.json (always fetched fresh).
 // Imports, tournaments, presets and settings are already saved in this browser (IndexedDB/localStorage) and stay after
