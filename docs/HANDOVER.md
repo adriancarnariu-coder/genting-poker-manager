@@ -158,6 +158,34 @@ open the other and come back: players and Seat Draw still there. Unlinked V55 wo
 horizontal scroll. No page errors.
 **UNTESTED:** real phones, Edge on Windows, very large tournaments (150+ players) for the autosave timing.
 
+## Seat Draw rules, positions, presets and Background Studio note (1 Dec 2026, branch `claude/project-thread-w35vly`)
+
+- **Seat Draw only with final chip counts**: Seat Draw and Generate Both are enabled only when the chip counts are
+  final (same state as the poster, `headerText().final`, now `chipCountsFinal`) and every qualified player has a valid
+  official table and seat (`seatDrawAvailable`). While counts are provisional section 5 shows "Seat Draw is available
+  once chip counts are final." Final Chip Counts alone still works without a seat file.
+- **Seat Draw title**: "FINAL CHIP COUNTS & SEAT DRAW" left above the red rule on every page (`SEAT_DRAW_TITLE`),
+  PAGE X OF Y kept on the right.
+- **Positions on the Seat Draw**: 1, 2, 3 … from the chip ranking (existing tie rule, worked out before sorting and
+  paging) in a column with an empty heading, plain numbers (medals stay on Final Chip Counts). Also on the Full
+  leaderboard Seat Draw.
+- **Seat Draw columns (Post and Story)**: FLIGHT, TABLE / SEAT (or TABLE and SEAT), BB and CHIPS are as wide as their
+  heading or widest value of the whole export, with the same free space between them (1.4 x the row text, 16-44 px,
+  smaller only when long names need room). FLIGHT and seats centred, BB and CHIPS right-aligned with their headings.
+  Hidden columns take no space. Positions are kept in `canvas.seatColumns` for the tests. Final Chip Counts unchanged.
+- **Chip leader row (Seat Draw)**: the whole row of every player with the top stack of the tournament (ties included,
+  on any page and any sort) uses the chips accent of the theme: position, name, FLIGHT, seats, BB and CHIPS. Flags keep
+  their colours.
+- **SAVE AS PRESET**: the name is asked in the page ("Preset name", Save / Cancel, Enter / Escape) instead of
+  `prompt()`. The list changes only after the browser confirms the save; a refusal shows a clear message. DELETE still
+  uses `confirm()`.
+- **Background Studio note** (`backgroundNote` in `branding.js`): follows the colour source (left logo, right logo,
+  both, manual colours) like `sourcePalette`, and names the slot to fill (e.g. "Add a logo to the RIGHT LOGO slot").
+- Tests: `npm test` 192 tests, 186 pass, 6 skipped, 0 fail; `verify-build` passes. Checked in headless Chromium and in
+  the private preview with 29 invented players (Post and Story, both pages, downloaded JPEGs, invented orange logo).
+- The private Claude preview copy also renames the Excel reader to `.js` and saves JPEGs through the preview's save
+  prompt; those two preview-only changes are **not** in this repository.
+
 ## How to start V55 locally (Windows)
 1. Open `Desktop\Genting Poker Manager V55 TEST` and double-click `Start V55 TEST.bat`.
 2. Keep the black window open; the browser opens http://127.0.0.1:3005.

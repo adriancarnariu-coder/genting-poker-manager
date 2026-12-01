@@ -8,8 +8,8 @@ import {createJpegArtifact,retireJpegArtifact,shareJpegArtifact,jpegDataUrl} fro
 import {readExcelFile,readBytes,preloadExcelLibrary} from './excel-import.js';
 import {resolveCountry,flagCode,flagUrl,preloadFlags,countryChoices,rememberCountryChoice,UNKNOWN_FLAG_CODE} from './countries.js';
 import {recordStartup,checkForUpdate,applyUpdate} from './updates.js';
-import {visibleCrop,logoKeys,exportFilename,checkLogoFile,displayDate,logoPalette,logoColours,paletteFromHex,baseColour} from './branding.js';
-import {publicRows,staffRows,filterRows,invalidRecords,duplicateGroups,drawLeaderboard,leaderboardPages,layout,exportChecks,dayTheme,DAY_NAMES,dayIndex,exportSummary,flightCount,flightsToPlay,FLIGHT_LETTERS,SOCIAL_FORMATS,socialPages,drawSocial,loadLeaderboardFont,needsConsentReload,normalizeFlight,flightValue,validTournamentTime,formatTournamentTime,duplicateResolved,droppedKeys,unresolvedDuplicates,duplicateDecision,sharedPlayerId,highestStack,highestPerPlayerId,qualifiedFrom,text,tournamentStructure} from './model.js';
+import {backgroundNote,visibleCrop,logoKeys,exportFilename,checkLogoFile,displayDate,logoPalette,logoColours,paletteFromHex,baseColour} from './branding.js';
+import {chipCountsFinal,seatDrawAvailable,SEAT_DRAW_WAIT,publicRows,staffRows,filterRows,invalidRecords,duplicateGroups,drawLeaderboard,leaderboardPages,layout,exportChecks,dayTheme,DAY_NAMES,dayIndex,exportSummary,flightCount,flightsToPlay,FLIGHT_LETTERS,SOCIAL_FORMATS,socialPages,drawSocial,loadLeaderboardFont,needsConsentReload,normalizeFlight,flightValue,validTournamentTime,formatTournamentTime,duplicateResolved,droppedKeys,unresolvedDuplicates,duplicateDecision,sharedPlayerId,highestStack,highestPerPlayerId,qualifiedFrom,text,tournamentStructure} from './model.js';
 const $=s=>document.querySelector(s),el=(tag,value)=>{const n=document.createElement(tag);n.textContent=value;return n;},fmt=n=>n.toLocaleString('en-GB');
 // Staff table: flag, original Excel value and, when the country is not recognised for sure, a manual choice that is
 // remembered for the same spelling. The original value is never changed.
@@ -62,7 +62,7 @@ function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='u
  renderDuplicates(groups);
  $('#save-backup').setAttribute('aria-disabled',String(busy||storageMode==='loading'));$('#restore-backup-file').disabled=$('#confirm-backup-restore').disabled=$('#cancel-backup-restore').disabled=$('#undo-backup-restore').disabled=busy||storageMode==='loading';$('#undo-backup-restore').hidden=!backupUndo;
  updateSeatControls(all);
- $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));{const both=$('#generate-both');if(both){both.disabled=$('#generate').disabled||posterType.querySelector('option[value=both]').disabled;both.title=posterType.querySelector('option[value=both]').disabled?'Import a valid official Seat Draw first.':'';both.hidden=posterType.value==='both';}}
+ $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));{const both=$('#generate-both');if(both){both.disabled=$('#generate').disabled||posterType.querySelector('option[value=both]').disabled;both.title=posterType.querySelector('option[value=both]').disabled?($('#seat-final-note')&&!$('#seat-final-note').hidden?SEAT_DRAW_WAIT:'Import a valid official Seat Draw first.'):'';both.hidden=posterType.value==='both';}}
 }
 function confirmReplace(name,existing){try{return window.confirm(`"${name}" is already loaded (${existing.records.length} records).\n\nOK: replace the loaded file.\nCancel: keep both files.`);}catch{return false;}}
 // Open the review panel only when new unresolved groups appear, so staff can collapse it while filtering.
@@ -258,7 +258,10 @@ function seatPlayers(all){
 function updateSeatControls(all){
  const players=seatPlayers(all);
  seatReport=resolveSeats(players,officialSeats,seatEdits);
- const ready=seatReport.ready&&!unresolvedDuplicates(all).length;
+ // Seat Draw and Generate Both wait for final chip counts (worked out as on the poster) and valid official seats.
+ let final=false;try{final=chipCountsFinal({...currentTournament(),completedFlights:flightEvidence().map(row=>normalizeFlight(row.flight)).filter(Boolean)},publicRows(records()));}catch{final=false;}
+ const ready=seatDrawAvailable({final,seatsReady:seatReport.ready&&!unresolvedDuplicates(all).length});
+ {const note=$('#seat-final-note');if(note){note.textContent=SEAT_DRAW_WAIT;note.hidden=final||!players.length;}}
  for(const option of [...posterType.options].slice(1))option.disabled=!ready;
  $('#seat-options').hidden=!ready||posterType.value==='chips';
  $('#seat-upload').disabled=busy||storageMode==='loading';
@@ -666,11 +669,18 @@ addEventListener('hashchange',showAppPage);
 // ---------- V51 series presets.
 let presets=[];try{presets=parsePresets(localStorage.getItem(PRESET_KEY));}catch{presets=[];}
 const presetSelect=$('#preset-select'),presetStatus=message=>{$('#preset-status').textContent=message;};
-function savePresets(){try{localStorage.setItem(PRESET_KEY,JSON.stringify(presets));return true;}catch{presetStatus('Presets could not be saved in this browser.');return false;}}
+// Saves the list and reads it back; only a confirmed save changes the presets shown.
+function savePresets(next=presets){try{const value=JSON.stringify(next);localStorage.setItem(PRESET_KEY,value);if(localStorage.getItem(PRESET_KEY)!==value)throw Error('not kept');presets=next;return true;}catch{presetStatus('This browser refused to save the preset (storage is blocked or full). Nothing was changed. Allow site data for this page, or try another browser.');return false;}}
 function renderPresets(selected=presetSelect.value){const keep=document.createElement('option');keep.value='';keep.textContent=presets.length?'Choose a series…':'No presets yet';presetSelect.replaceChildren(keep,...presets.map(p=>{const o=document.createElement('option');o.value=p.label;o.textContent=p.label;return o;}));presetSelect.value=presets.some(p=>p.label===selected)?selected:'';$('#preset-delete').disabled=!presetSelect.value;}
 presetSelect.onchange=()=>{const preset=presets.find(p=>p.label===presetSelect.value);$('#preset-delete').disabled=!preset;if(!preset)return;const v=preset.values;structureInput.value=tournamentStructure(v);applyStructure();tournamentName.value=v.name;flightsInput.value=v.flights;bigBlindInput.value=v.bb;summaryInputs.gtd.value=v.gtd;syncTimeSelectors(v.time);if(v.format&&[...exportFormat.options].some(o=>o.value===v.format)){exportFormat.value=v.format;exportFormat.dispatchEvent(new Event('change'));}saveTournamentDetails();presetStatus(`Filled from “${preset.label}”: name, time, flights, big blind, GTD and image format. Date and prizes stay as they are.`);};
-$('#preset-save').onclick=()=>{const suggested=presetSelect.value||tournamentName.value.trim();const label=prompt('Preset name (for example BPS or Monday Redtooth):',suggested);if(label===null)return;try{const preset=makePreset(label,{structure:structureInput.value,name:tournamentName.value,time:tournamentTime.value,flights:flightsInput.value,bb:bigBlindInput.value,gtd:summaryInputs.gtd.value,format:exportFormat.value});const existed=presets.some(p=>p.label.toLocaleLowerCase()===preset.label.toLocaleLowerCase());presets=upsertPreset(presets,preset);if(savePresets()){renderPresets(preset.label);presetStatus((existed?'Updated':'Saved')+` preset “${preset.label}”.`);}}catch(error){presetStatus(error.message);}};
-$('#preset-delete').onclick=()=>{const label=presetSelect.value;if(!label)return;if(!confirm(`Delete the preset “${label}”? The current details stay as they are.`))return;presets=removePreset(presets,label);if(savePresets()){renderPresets('');presetStatus(`Deleted preset “${label}”.`);}};
+// Preset name is asked in the page (prompt() can be blocked, e.g. in a framed preview). Enter saves, Escape cancels.
+const presetForm=$('#preset-form'),presetName=$('#preset-name');
+function closePresetForm(){presetForm.hidden=true;$('#preset-save').disabled=false;$('#preset-save').focus();}
+$('#preset-save').onclick=()=>{presetName.value=presetSelect.value||tournamentName.value.trim();presetForm.hidden=false;$('#preset-save').disabled=true;presetStatus('');presetName.focus();presetName.select();};
+$('#preset-form-cancel').onclick=()=>{closePresetForm();presetStatus('');};
+presetName.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#preset-form-save').click();}else if(e.key==='Escape'){e.preventDefault();$('#preset-form-cancel').click();}});
+$('#preset-form-save').onclick=()=>{const label=presetName.value;try{const preset=makePreset(label,{structure:structureInput.value,name:tournamentName.value,time:tournamentTime.value,flights:flightsInput.value,bb:bigBlindInput.value,gtd:summaryInputs.gtd.value,format:exportFormat.value});const existed=presets.some(p=>p.label.toLocaleLowerCase()===preset.label.toLocaleLowerCase());if(savePresets(upsertPreset(presets,preset))){closePresetForm();renderPresets(preset.label);presetStatus((existed?'Updated':'Saved')+` preset “${preset.label}”.`);}}catch(error){presetStatus(error.message);}};
+$('#preset-delete').onclick=()=>{const label=presetSelect.value;if(!label)return;if(!confirm(`Delete the preset “${label}”? The current details stay as they are.`))return;if(savePresets(removePreset(presets,label))){renderPresets('');presetStatus(`Deleted preset “${label}”.`);}};
 renderPresets('');
 // ---------- V51 background matched to the tournament logo (one variant per day of the week).
 const backgroundSelect=$('#background-style');
@@ -680,7 +690,7 @@ function brandPalette(){
  try{const crop=brand.crop||{x:0,y:0,w:brand.image.naturalWidth,h:brand.image.naturalHeight},scale=Math.min(1,160/Math.max(crop.w,crop.h)),w=Math.max(1,Math.round(crop.w*scale)),h=Math.max(1,Math.round(crop.h*scale)),canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const c=canvas.getContext('2d');c.drawImage(brand.image,crop.x,crop.y,crop.w,crop.h,0,0,w,h);return logoPalette(c.getImageData(0,0,w,h).data);}catch{return null;}
 }
 function exportTheme(date){return backgroundSelect.value==='logo'?dayTheme(sourcePalette(),date):null;}
-function updateBackgroundNote(){const note=$('#background-note');if(!note)return;if(backgroundSelect.value!=='logo'){note.textContent='';return;}if(!brand){note.textContent='Add a tournament logo to use its colours. Until then the Genting dark background is used.';return;}const pal=brandPalette();if(!pal){note.textContent='The logo has no visible pixels, so the Genting dark background is used.';return;}if(pal.neutral){note.textContent=`This logo is black, white or grey: the BPS-style background and text use neutral greys · ${DAY_NAMES[dayIndex(tournamentDate.value)]} variant.`;return;}note.textContent=`Background and text colours from the tournament logo · ${DAY_NAMES[dayIndex(tournamentDate.value)]} variant (changes with the tournament date).`;}
+function updateBackgroundNote(){const note=$('#background-note');if(!note)return;if(backgroundSelect.value!=='logo'){note.textContent='';return;}const slot=side=>currentSlots[side]?.image?{palette:imagePalette(currentSlots[side])}:null;note.textContent=backgroundNote({source:design.source,left:slot('left'),right:slot('right'),manual:design.source==='manual'?paletteFromHex(design.manual.primary):null,day:DAY_NAMES[dayIndex(tournamentDate.value)]});}
 backgroundSelect.addEventListener('change',()=>{try{localStorage.setItem('genting-background-style-v2',backgroundSelect.value);}catch{}invalidate();render();updateBackgroundNote();});
 tournamentDate.addEventListener('change',updateBackgroundNote);setInterval(()=>{if(backgroundSelect.value==='logo')updateBackgroundNote();},1500);updateBackgroundNote();
 // V51 flags toggle (remembered in this browser).

@@ -6,15 +6,15 @@
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "a346aaee2ac18f7d37f424fb858a209057098950e2be4a312ed9716040419d06",
-      "bytes": 105693,
+      "sha256": "f59d3351f884e4bc0b6a94321137ce15f65958ec346c3743b5648602290a9586",
+      "bytes": 106936,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
     {
       "path": "dist/branding.js",
-      "sha256": "c15b210e387de9b830a9646f21a2b92e80b92ceb58e65d33aa9c84195415af23",
-      "bytes": 8033,
+      "sha256": "1c754a63b5115f2c9a2d9a2b74db9bc08d8562fc08d9b3443b516c5884a8f72a",
+      "bytes": 9799,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "5b73bf83c3d3e7cb79de28e887072ed22191c0e6fdb7b9eccf67253d944f823e",
-      "bytes": 26180,
+      "sha256": "45124b5ffec162e9de38d062c6890037be0a2fa7315a1d554fa52562afd4c886",
+      "bytes": 26663,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -1882,8 +1882,8 @@
     },
     {
       "path": "dist/model.js",
-      "sha256": "e65c375b7f3d045694cac24dcb84c992d7d45a95a3a9c92bb9b2e1653a3bd30c",
-      "bytes": 73081,
+      "sha256": "18752f868f6b3f28408298ad9a83409791641a88aca6b3f5068682136fc3d2df",
+      "bytes": 76595,
       "localDeploymentAssetSha256": "b25e2eee2c8c6e4ad1ee821cd25087ccdc413b7abcfe2274be9f34a82ab27271",
       "lineEndingsOnly": false
     },
@@ -1915,8 +1915,8 @@
     },
     {
       "path": "dist/theme.css",
-      "sha256": "412ce5d49d86219044e000768cdcb71863aebb191ab429bd4501340ffddca0b0",
-      "bytes": 33728,
+      "sha256": "c200ac8e33eec51147dcc6257f7d9e3949005d3ef28a6ae81c8c9c84884d8a12",
+      "bytes": 34063,
       "localDeploymentAssetSha256": "d2fea6e59b69dc826199b286afac3da58c9544e737b5a833e0379f21cfbc9843",
       "lineEndingsOnly": false
     },

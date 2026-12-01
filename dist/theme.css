@@ -354,3 +354,8 @@ header .app-head .muted{margin:6px auto 0;max-width:none;font-size:14px}
 .active-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 14px;padding:10px 14px;border:1px solid #cc1428;border-radius:12px;background:#1b1c1f}
 .active-bar .back-link{color:#e8eaed;font-weight:700;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
 #active-tournament-name{font-weight:700;flex:1 1 200px;overflow-wrap:anywhere}
+/* Preset name asked in the page (replaces the browser prompt). */
+.preset-form{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px 10px;padding:10px 0;border-bottom:1px solid #3c4043}
+.preset-form[hidden]{display:none}
+.preset-form label{flex:1 1 220px;max-width:360px}
+.preset-form button{min-height:40px}

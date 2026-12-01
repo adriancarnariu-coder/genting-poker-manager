@@ -24,7 +24,7 @@
 <div id="active-tournament-bar" class="active-bar" hidden><a href="#tournaments" class="back-link">‹ MY TOURNAMENTS</a><span id="active-tournament-name"></span><span id="active-tournament-save" class="field-note" aria-live="polite"></span></div>
 <section class="panel" id="panel-tournament" aria-labelledby="panel-tournament-title"><h2 id="panel-tournament-title">1. Tournament information</h2>
 <div class="tournament-fields compact-grid" aria-label="Tournament details">
-<div class="preset-row"><label for="preset-select">Series preset<select id="preset-select"></select></label><button id="preset-save" type="button">SAVE AS PRESET</button><button id="preset-delete" type="button" disabled>DELETE</button><span id="preset-status" class="field-note" aria-live="polite"></span></div>
+<div class="preset-row"><label for="preset-select">Series preset<select id="preset-select"></select></label><button id="preset-save" type="button">SAVE AS PRESET</button><button id="preset-delete" type="button" disabled>DELETE</button><span id="preset-status" class="field-note" aria-live="polite"></span></div><div id="preset-form" class="preset-form" hidden><label for="preset-name">Preset name<input id="preset-name" type="text" maxlength="60" autocomplete="off" placeholder="e.g. BPS or Monday Redtooth"></label><button id="preset-form-save" type="button" class="primary">Save</button><button id="preset-form-cancel" type="button">Cancel</button></div>
 <label for="tournament-name" class="span-2">Tournament<input id="tournament-name" type="text" placeholder="e.g. BPS Main Event" autocomplete="off"></label>
 <label for="tournament-date">Date<span class="date-control"><span id="tournament-date-display" aria-hidden="true">DD/MM/YYYY</span><span class="calendar-icon" aria-hidden="true">▦</span><input id="tournament-date" type="date" aria-label="Date" lang="en-GB"></span></label>
 <div class="time-field"><span id="time-label">Time</span><button id="time-picker-trigger" type="button" aria-labelledby="time-label" aria-describedby="tournament-time-error">Select time</button><input id="tournament-time" type="hidden"></div>
@@ -70,7 +70,7 @@
 <input type="file" id="seat-upload" accept=".xls,.xlsx,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-label="Import Seat Draw Excel" hidden>
 <div id="seat-import" class="seat-panel">
 <p id="seat-status" class="seat-status" role="status" aria-live="polite">No Seat Draw imported</p>
-<p id="seat-match-summary" class="seat-match-summary" role="status" aria-live="polite" hidden></p>
+<p id="seat-match-summary" class="seat-match-summary" role="status" aria-live="polite" hidden></p><p id="seat-final-note" class="seat-status" role="status" aria-live="polite" hidden>Seat Draw is available once chip counts are final.</p>
 <div id="seat-mapping" hidden></div>
 <div class="seat-actions"><details id="seat-review" hidden><summary>Review Seat Matches</summary><div id="seat-editor"></div></details><button id="seat-clear" type="button" hidden>REMOVE SEAT DRAW</button></div>
 <ul id="seat-issues" aria-live="polite" hidden></ul>

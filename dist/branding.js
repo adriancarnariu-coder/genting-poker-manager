@@ -106,3 +106,21 @@ export function logoColours(data){
 }
 // Manual colours: "#C8102E" -> the same palette shape as logoPalette() (accent rgb, hue, sat).
 export function paletteFromHex(value){const m=/^#?([0-9a-f]{6})$/i.exec(String(value||'').trim());if(!m)return null;const rgb=[0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)),[h,s]=hslOf(rgb);return {accent:rgb,hue:Math.round(h),sat:+s.toFixed(3),neutral:s<.08};}
+// Background Studio note. Follows the colour source exactly as the background does (left logo, right logo, both, or
+// manual colours) and names the slot to fill when the logo it needs is missing. A slot is null when it has no logo,
+// else {palette} (palette null when the logo has no visible pixels).
+export function backgroundNote({source,left,right,manual,day}){
+ const fallback=' Until then the Genting dark background is used.',variant=` · ${day} variant (changes with the tournament date).`;
+ const describe=(palette,from)=>!palette?`The ${from} has no visible colours, so the Genting dark background is used.`
+  :palette.neutral?`The ${from} is black, white or grey: the background and text use neutral greys${variant}`
+  :`Background and text colours from the ${from}${variant}`;
+ if(source==='manual')return manual?describe(manual,'manual colours'):'Choose a primary colour under Manual colours.'+fallback;
+ if(source==='left'||source==='right'){const slot=source==='left'?left:right;return slot?describe(slot.palette,source+' logo'):`Add a logo to the ${source.toUpperCase()} LOGO slot to use its colours.`+fallback;}
+ if(!left&&!right)return 'Add logos to the LEFT LOGO and RIGHT LOGO slots to use their colours.'+fallback;
+ if(!left||!right)return describe((left||right).palette,(left?'left':'right')+' logo')+` Add a logo to the ${left?'RIGHT':'LEFT'} LOGO slot to match both.`;
+ const L=left.palette,R=right.palette;
+ if(!L||!R)return L||R?describe(L||R,(L?'left':'right')+' logo'):'Neither logo has visible colours, so the Genting dark background is used.';
+ if(L.neutral&&!R.neutral)return describe(R,'right logo');
+ if(R.neutral)return describe(L,'left logo');
+ return `Background and text colours from both logos${variant}`;
+}

@@ -195,6 +195,13 @@ export function bbLabel(chips,bb){return bb?bbCount(chips,bb)+' BB':'';}
 export const bbCount=(chips,bb)=>bb?Math.round(chips/bb).toLocaleString('en-GB'):'';
 export const BB_STYLE={colour:'#AEB3B9',scale:.85};
 // V51 header text shared by every format: "<name> · Day 2", the date line, then "N qualified · £X prize pool".
+// Seat Draw poster: one title on every page, preview and JPEG.
+export const SEAT_DRAW_TITLE='FINAL CHIP COUNTS & SEAT DRAW';
+export const SEAT_DRAW_WAIT='Seat Draw is available once chip counts are final.';
+// Seat Draw (and Generate Both) need final chip counts, as headerText works them out, and a valid official table and
+// seat for every qualified player. Final Chip Counts alone never waits for the Seat Draw.
+export function seatDrawAvailable({final,seatsReady}){return !!final&&!!seatsReady;}
+export function chipCountsFinal(tournament={},all=[]){return headerText(tournament,all).final;}
 export function headerText(tournament={},all=[],page){
  const name=text(tournament.name),total=page?.totalPlayers??all.length,pool=prizePool(tournament.prizePool);
  // Tournament day (default "Day 2") and flight name are separate: the flight name is shown only for multiple flights.
@@ -400,7 +407,9 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  c.font=TABLE_FONT(19,700);const widths=[Math.max(rankWidth,textWidth('RANK')+padding*2),nameWidth,single?0:Math.max(250,textWidth('QUALIFIED FROM')+padding*2,flightLabelW),Math.max(chipWidth,textWidth('CHIP COUNT')+padding*2)],sectionWidth=widths.reduce((a,b)=>a+b,0);
  const seatCols=seatLayout?seatColumns(seatLayout):[],seatWidths=seatCols.map(col=>Math.max(76,textWidth(col.label)+12,...measureRows.flatMap(r=>col.lines(r).map(value=>textWidth(value)+12))));
  const seatWidth=seatWidths.reduce((a,b)=>a+b,0);
- const playerWidth=seatLayout?nameWidth+widths[0]-seatWidth:nameWidth;
+ // Seat Draw: the Day 2 position (1, 2, 3 …, from the chip ranking) in a narrow column with an empty heading.
+ const seatRankWidth=seatLayout?Math.max(64,...measureRows.map(r=>textWidth(r.rank)+padding*2)):0;
+ const playerWidth=seatLayout?nameWidth+widths[0]-seatWidth-seatRankWidth:nameWidth;
  c.font=TABLE_FONT(bodyFont);
  const seatChipsWidth=Math.max(65,...measureRows.map(row=>textWidth(row.chips.toLocaleString('en-GB'))))+30;
  l.width=Math.ceil(80+l.sections*sectionWidth+(l.sections-1)*sectionGap);c.font=TABLE_FONT(bodyFont);const playerLines=rows.map(r=>wrapTournamentName(c,String(r.name),playerWidth-padding*2-flagSpace)),baseRowHeight=measuredNames.map(value=>wrapTournamentName(c,value,nameWidth-padding*2-flagSpace)).some(lines=>lines.length>1)?86:58;
@@ -482,7 +491,7 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
   {grey:'#C5C8CE'},(value,x,y,opts)=>drawLine({value,...opts},x,y,opts.align||'center',opts.max));
  if(extraSize)drawSegments(c,head.extra,l.width/2,titleTop+extraY,measureFont(600,extraSize),middleWidth);
  c.font=TABLE_FONT(18,700);c.textAlign='left';c.fillStyle='#C5C8CE';
- c.fillText(seatLayout?'SEAT DRAW':status,40,lineY-13,innerWidth);
+ c.fillText(seatLayout?SEAT_DRAW_TITLE:status,40,lineY-13,innerWidth);
  c.restore();
  c.textAlign='left';
  c.fillStyle='#cc1428';
@@ -494,12 +503,13 @@ export function drawLeaderboard(canvas,rows,logo,tournament={},responsibleBand,p
  const perColumn=Math.ceil(rows.length/Math.max(1,drawSections)),rh=page?rowHeight*l.rows/Math.max(1,perColumn):rowHeight;
  for(let section=0;section<drawSections;section++){const x=startX+section*(sectionWidth+sectionGap),count=Math.floor(rows.length/drawSections)+(section<rows.length%drawSections?1:0);let dx=x;c.font=TABLE_FONT(19,700);c.fillStyle='#eee';c.textBaseline='alphabetic';if(seatLayout){
   let xColumn=x;
-  const cols=[{label:'PLAYER',width:playerWidth},...(!single?[{label:'FLIGHT',width:widths[2]}]:[]),
+  const cols=[{label:'',width:seatRankWidth},{label:'PLAYER',width:playerWidth},...(!single?[{label:'FLIGHT',width:widths[2]}]:[]),
    ...seatCols.map((col,i)=>({...col,width:seatWidths[i]})),...(bb?[{label:'BB',width:widths[3]-seatChipsWidth}]:[]),{label:'CHIPS',width:bb?seatChipsWidth:widths[3]}];
-  cols.forEach(({label,width},i)=>{const numeric=label==='BB'||label==='CHIPS';c.textAlign=i===0?'left':numeric?'right':'center';c.fillText(label,xColumn+(i===0?padding:numeric?width-padding:width/2),tableY,width-2*padding);xColumn+=width;});
+  cols.forEach(({label,width})=>{const numeric=label==='BB'||label==='CHIPS',first=label==='PLAYER';c.textAlign=first?'left':numeric?'right':'center';if(label)c.fillText(label,xColumn+(first?padding:numeric?width-padding:width/2),tableY,width-2*padding);xColumn+=width;});
  }else JPEG_COLUMNS.forEach((label,i)=>{if(single&&i===2)return;c.textAlign=i===0||i===3?'right':'left';c.fillText(label,dx+(i===0||i===3?widths[i]-padding:padding),tableY);dx+=widths[i];});
  for(let j=0;j<count;j++){const index=offset+j,r=rows[index],top=rowsTop+j*rh,centre=top+rh/2,leader=!seatLayout&&r.chips===topChips;if(!seatLayout&&r===bubbleRow)bubbles.push({x,y:top+rh-1.5,w:sectionWidth});c.fillStyle=leader?LEADER.fill:j%2?(rowTheme?.rowB||'#292A2D'):(rowTheme?.rowA||'#202124');c.fillRect(x,top,sectionWidth,rh-3);if(j===count-1){c.fillStyle=TABLE_EDGE;c.fillRect(x,top+rh-5,sectionWidth,2);}if(leader){const b=3,h=rh-3;c.fillStyle=LEADER.gold;c.fillRect(x,top,sectionWidth,b);c.fillRect(x,top+h-b,sectionWidth,b);c.fillRect(x,top,b,h);c.fillRect(x+sectionWidth-b,top,b,h);}let dx=x;c.font=TABLE_FONT(bodyFont);c.textBaseline='middle';if(seatLayout){
-  const nameX=x+padding+flagSpace, flightX=x+playerWidth;
+  const nameX=x+seatRankWidth+padding+flagSpace, flightX=x+seatRankWidth+playerWidth;
+  c.fillStyle='#fff';c.textAlign='right';c.fillText(String(r.rank),x+seatRankWidth-padding,centre,seatRankWidth-padding);
   if(flagSpace){const code=flagCode(r.nationality);if(code)drawFlag(c,code,nameX-flagSpace,centre-flagH/2,flagW,flagH);}
   c.fillStyle='#fff';c.textAlign='left';
   c.fillText(r.name,nameX,centre,playerWidth-padding*2-flagSpace);
@@ -580,10 +590,10 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  // - flights set and some without imported results: CHIP COUNTS SO FAR · 4 flights remaining (count in smaller warm grey);
  // - every scheduled flight imported (e.g. 1A-1H for BPS200): FINAL CHIP COUNTS;
  // - number of flights not set: CHIP COUNTS SO FAR without a count. PAGE 1 OF 6 on the right.
- const left=head.flights.length?head.flightsRemaining:0,statusText=branding.seatLayout?'SEAT DRAW':head.final?'FINAL CHIP COUNTS':'CHIP COUNTS SO FAR',remainingText=left&&!branding.seatLayout?`  ·  ${left} flight${left===1?'':'s'} remaining`:'',pageText=page?.total>1?`PAGE ${page.number} OF ${page.total}`:'',labelRow=30;
+ const left=head.flights.length?head.flightsRemaining:0,statusText=branding.seatLayout?SEAT_DRAW_TITLE:head.final?'FINAL CHIP COUNTS':'CHIP COUNTS SO FAR',remainingText=left&&!branding.seatLayout?`  ·  ${left} flight${left===1?'':'s'} remaining`:'',pageText=page?.total>1?`PAGE ${page.number} OF ${page.total}`:'',labelRow=30;
  // Columns: rank number / medal (no RANK label), flag, PLAYER, BB (when a Day 2 big blind is set), CHIPS.
  // Columns: rank, flag, name, the flight each player qualified from ("Day 1C", no heading), BB, chips.
- const bb=bigBlind(tournament.bb),rankW=branding.seatLayout?0:78,nameX=M+rankW+10,chipX=W-M-14,chipW=170,bbX=chipX-chipW-28,bbW=bb?90:0,flightEnd=(bb?bbX-bbW:chipX-chipW)-14;
+ let bb=bigBlind(tournament.bb),rankW=78,nameX=M+rankW+10,chipX=W-M-14,chipW=170,bbX=chipX-chipW-28,bbW=bb?90:0,flightEnd=(bb?bbX-bbW:chipX-chipW)-14;
  let band=null;
  if(responsibleBand){const aspect=responsibleBand.naturalWidth/responsibleBand.naturalHeight,bh=(format.band||44)*bandScale(all.length),bw=Math.min(W-2*M,bh*aspect);band={x:(W-bw)/2,y:0,w:bw,h:bw/aspect};}
  const area=H-format.top-format.bottom,fixed=41+labelRow,bandH=band?band.h:0,gaps=band?4:3;
@@ -622,31 +632,57 @@ export function drawSocial(canvas,rows,logo,tournament={},responsibleBand,brandi
  // FLIGHT column: heading "FLIGHT", short codes "1D" (or a custom flight name) in the row text size and colour, centred in
  // a column as wide as the widest label of the whole export (max 260 px), ending 14 px before the BB values; names stop
  // 18 px before it. Single flight: no column, the names use that space.
- c.font=TABLE_FONT(15,700);c.letterSpacing='0px';const headW=c.measureText('FLIGHT').width;c.font=TABLE_FONT(size);const flightW=single?0:Math.ceil(Math.min(260,Math.max(headW,c.measureText('1W').width,...all.map(r=>c.measureText(flightShort(r.flight)).width)))),seatCols=branding.seatLayout?seatColumns(branding.seatLayout):[],seatWidths=seatCols.map(col=>Math.min(135,Math.ceil(Math.max(62,c.measureText(col.label).width*.65,...all.flatMap(r=>col.lines(r).map(v=>c.measureText(v).width*.8)))+12))),seatWidth=seatWidths.reduce((a,b)=>a+b,0),
+ c.font=TABLE_FONT(15,700);c.letterSpacing='0px';const headW=c.measureText('FLIGHT').width;c.font=TABLE_FONT(size);let flightW=single?0:Math.ceil(Math.min(260,Math.max(headW,c.measureText('1W').width,...all.map(r=>c.measureText(flightShort(r.flight)).width)))),seatCols=branding.seatLayout?seatColumns(branding.seatLayout):[],seatWidths=seatCols.map(col=>Math.min(135,Math.ceil(Math.max(62,c.measureText(col.label).width*.65,...all.flatMap(r=>col.lines(r).map(v=>c.measureText(v).width*.8)))+12))),seatWidth=seatWidths.reduce((a,b)=>a+b,0),
  flightX=flightEnd-flightW-seatWidth-(!single&&seatWidth?16:0),flightMid=flightX+flightW/2,nameMax=(single&&!seatWidth?flightEnd+14:flightX)-nameX-18;
  let seatX=flightEnd-seatWidth;
- const seatCentres=seatWidths.map(width=>{const center=seatX+width/2;seatX+=width;return center;});
+ let seatCentres=seatWidths.map(width=>{const center=seatX+width/2;seatX+=width;return center;});
+ // Seat Draw: FLIGHT, the seat column(s), BB and CHIPS each as wide as their heading or widest value on any page of the
+ // export (so every page lines up), with the same free space between neighbouring columns. FLIGHT and the seats are
+ // centred; BB and CHIPS are right-aligned with their headings. Hidden columns (single flight, no BB) take no space.
+ if(branding.seatLayout){
+  const width=(font,values)=>{c.font=font;c.letterSpacing='0px';return Math.ceil(Math.max(0,...values.map(v=>c.measureText(String(v)).width)));};
+  const head=label=>width(TABLE_FONT(15,700),[label]),bsize=Math.round(size*BB_STYLE.scale);
+  const cols=[
+   ...(single?[]:[{key:'flight',w:Math.max(head('FLIGHT'),width(TABLE_FONT(size,500),all.map(r=>flightShort(r.flight))))}]),
+   ...seatCols.map((col,i)=>({key:'seat',i,w:Math.max(head(col.label),width(TABLE_FONT(Math.round(size*.8),600),all.flatMap(r=>col.lines(r))))})),
+   ...(bb?[{key:'bb',w:Math.max(width(TABLE_FONT(bsize,700),['BB']),width(TABLE_FONT(bsize,500),all.map(r=>bbCount(r.chips,bb))))}]:[]),
+   {key:'chips',w:Math.max(head('CHIPS'),width(TABLE_FONT(size,500),all.map(r=>r.chips.toLocaleString('en-GB'))))}];
+  const right=W-M-14,colsW=cols.reduce((a,col)=>a+col.w,0),gaps=cols.length-1;
+  // Names keep at least the room of the longest name (shrinking to 75% if needed); the free space between columns is
+  // 1.4 x the row text, between 16 and 44 px, made smaller only when the names would not fit.
+  c.font=TABLE_FONT(size,500);const nameNeed=Math.ceil(Math.max(0,...all.map(r=>c.measureText(String(r.name)).width))*.75)+fSpace+fGap+18;
+  const room=right-nameX-colsW-nameNeed,gap=gaps?Math.max(16,Math.min(44,Math.round(size*1.4),Math.floor(room/gaps))):0;
+  let x=right;seatCentres=[];const placed=[];
+  for(const col of [...cols].reverse()){const left=x-col.w;
+   if(col.key==='chips'){chipX=x;chipW=col.w+10;}else if(col.key==='bb'){bbX=x;bbW=col.w;}
+   else if(col.key==='seat'){seatCentres[col.i]=left+col.w/2;seatWidths[col.i]=col.w+6;}else{flightW=col.w;flightMid=left+col.w/2;}
+   placed.unshift({key:col.key,left,right:x});x=left-gap;}
+  nameMax=x+gap-nameX-18;
+  canvas.seatColumns={gap,columns:placed,nameMax};
+ }
  seatCols.forEach((col,i)=>put(col.label,seatCentres[i],y+14,{...headStyle,align:'center',max:seatWidths[i]-6}));
  put('PLAYER',nameX+fGap+fSpace,y+14,{...headStyle,align:'left'});if(!single)put('FLIGHT',flightMid,y+14,{...headStyle,align:'center'});put('CHIPS',chipX,y+14,{...headStyle,align:'right'});
  // BB heading: only "BB", in the same font and size as the values under it (one step bolder), centred over the
  // column of values (right-aligned digits, width of the widest value in the whole export, so every page matches).
  // The starting blind is not shown; it is only used to work out the BB values.
- if(bb){const bsize=Math.round(size*BB_STYLE.scale);c.font=TABLE_FONT(bsize);c.letterSpacing='0px';const valuesW=Math.max(...all.map(r=>c.measureText(bbCount(r.chips,bb)).width));put('BB',bbX-valuesW/2,y+14,{size:bsize,weight:600,colour:P.grey,align:'center'});}
+ if(bb){const bsize=Math.round(size*BB_STYLE.scale);c.font=TABLE_FONT(bsize);c.letterSpacing='0px';const valuesW=Math.max(...all.map(r=>c.measureText(bbCount(r.chips,bb)).width));if(branding.seatLayout)put('BB',bbX,y+14,{size:bsize,weight:600,colour:P.grey,align:'right'});else put('BB',bbX-valuesW/2,y+14,{size:bsize,weight:600,colour:P.grey,align:'center'});}
  y+=32;
  if(band)band.y=y+tableH-3+gap;
  const topChips=Math.max(...all.map(r=>r.chips)),paid=placesPaid(tournament.paid),lastPaid=paid?all.findLastIndex(r=>Number(r.rank)<=paid):-1,bubbleRow=lastPaid>=0&&lastPaid<all.length-1?all[lastPaid]:null;let bubble=null;
  rows.forEach((r,j)=>{const top=y+j*rowH,mid=top+(rowH-3)/2,leader=r.chips===topChips;
   c.fillStyle=j%2?(rowTheme?.rowB||'#292A2D'):(rowTheme?.rowA||'#202124');c.fillRect(M,top,W-2*M,rowH-3);if(j===rows.length-1){c.fillStyle=P.rule;c.fillRect(M,top+rowH-4,W-2*M,1);}
   const strong=leader?P.gold:P.ivory;
+  // Seat Draw: the chip leader's whole row (every visible field except the flag) takes the same accent as the chips.
+  const accent=branding.seatLayout&&leader?P.gold:null;
   const medal=branding.seatLayout?null:MEDALS[Number(r.rank)];if(medal){c.font=TABLE_FONT(size,700);drawMedal(c,M+rankW-12-c.measureText(String(r.rank)).width/2,mid,Math.round(size*.8),medal);}
-  if(!branding.seatLayout)put(String(r.rank),M+rankW-12,mid,{size,arial:true,weight:medal?700:400,colour:medal?MEDAL_INK:strong,align:'right'});
+  put(String(r.rank),M+rankW-12,mid,{size,arial:true,weight:medal?700:400,colour:medal?MEDAL_INK:strong,align:'right'});
   if(fSpace){const code=flagCode(r.nationality);if(code)drawFlag(c,code,nameX+fGap,mid-fh/2,fw,fh);}
   // A name too long for its space gets a smaller font (down to 75%) before it is squeezed.
-  {const room=nameMax-fSpace-fGap,name=String(r.name);c.font=TABLE_FONT(size);c.letterSpacing='0px';const w=c.measureText(name).width,nsize=w>room?Math.max(Math.round(size*.75),Math.floor(size*room/w)):size;put(name,nameX+fGap+fSpace,mid,{size:nsize,arial:true,colour:P.ivory,align:'left',max:room});}
-  const flightLabel=single?'':flightShort(r.flight);if(flightLabel)put(flightLabel,flightMid,mid,{size,arial:true,colour:P.ivory,align:'center',max:flightW});
-  seatCols.forEach((col,i)=>drawSeatCell(c,col,r,seatCentres[i],mid,seatWidths[i]-6,rowH-3,Math.round(size*.8),P.ivory));
+  {const room=nameMax-fSpace-fGap,name=String(r.name);c.font=TABLE_FONT(size);c.letterSpacing='0px';const w=c.measureText(name).width,nsize=w>room?Math.max(Math.round(size*.75),Math.floor(size*room/w)):size;put(name,nameX+fGap+fSpace,mid,{size:nsize,arial:true,colour:accent||P.ivory,align:'left',max:room});}
+  const flightLabel=single?'':flightShort(r.flight);if(flightLabel)put(flightLabel,flightMid,mid,{size,arial:true,colour:accent||P.ivory,align:'center',max:flightW});
+  seatCols.forEach((col,i)=>drawSeatCell(c,col,r,seatCentres[i],mid,seatWidths[i]-6,rowH-3,Math.round(size*.8),accent||P.ivory));
   put(r.chips.toLocaleString('en-GB'),chipX,mid,{size,arial:true,colour:strong,align:'right',max:chipW-10});
-  if(bb)put(bbCount(r.chips,bb),bbX,mid,{size:Math.round(size*BB_STYLE.scale),arial:true,colour:P.grey,align:'right',max:bbW});
+  if(bb)put(bbCount(r.chips,bb),bbX,mid,{size:Math.round(size*BB_STYLE.scale),arial:true,colour:accent||P.grey,align:'right',max:bbW});
   if(!branding.seatLayout&&r===bubbleRow)bubble=top+rowH-1.5;
  });
  if(bubble!==null){c.fillStyle=ITM.gold;c.fillRect(M,bubble-2,W-2*M,4);}
