@@ -1,88 +1,92 @@
-# Genting Poker Manager — recovered Version 49 + authentication review
+# Genting Poker Manager - Day 2 Leaderboard
 
-Existing Version 49, not a rewrite: all 18 dist assets remain byte-for-byte unchanged.
-Source commit: 953f8b7253b49e355642cc148f7fe19f030406bf. Hashes are verified during build.
-The authentication branch is stacked on recovery PR #2. Neither PR is authorised to merge or deploy.
+Browser app for Genting Casino Stratford poker staff. It imports the Day 1 Entries / Re-Entries Excel reports, lets
+staff check the qualified players and exports the Day 2 leaderboard as JPEG images for Instagram or display.
+Player files, records and images stay in the browser; nothing is uploaded to a server.
 
-## Deployment remains blocked
+Coding agents: read [`AGENTS.md`](AGENTS.md) first, then [`docs/DAY_2_LEADERBOARD_CONTEXT.md`](docs/DAY_2_LEADERBOARD_CONTEXT.md).
 
-The existing build:netlify guard is unchanged and intentionally fails. Never publish dist directly.
-Only private-publish/404.html is public; Netlify Functions serve app assets after server checks.
-Authentication is implemented for review, not configured or verified on a live Netlify project.
-See docs/AUTHENTICATION-SETUP.md for operator setup and the required hosted acceptance checks.
+## Current version
 
-## Verification
+| What | Value |
+|---|---|
+| App version in `dist/` | `2026.11.30-2048-40638afffe` (built 2026-11-30 20:48 UTC) |
+| Branch | `claude/v53-nov30-local` (pull request #12 into `test/v49-netlify`, open, not merged) |
+| Live site | https://genting-poker-manager-adrian.netlify.app (private, manual deploy of 2026-11-30 20:49 UTC) |
 
-Use Node >=22.12 (CI uses 24), then npm ci, npm run build and npm test.
-Build verifies V49 hashes and compiles both authentication function entry points.
-The inherited npm start serves the original app UNPROTECTED for local regression checks only.
-Do not expose that development server to the internet or use it for private production access.
+The live site is **not** connected to GitHub: it was uploaded from the owner's laptop. A push or a merge does not
+change it. `dist/` on this branch is byte-identical to the live site (checked 1 Dec 2026).
 
-## Preserved functionality
+## Features
 
-- One multi-file upload for .xls/.xlsx, Entries/Re-Entries, including genuine Excel
-  and safe HTML/XML reports named .xls. Replacement/removal/30-second undo.
-- Qualified-record validation, duplicate review, Flight/FLT aliases, Day 1A–Day 1F.
-- Staff table with original names/nationalities; presentation mode, combined filters,
-  numeric descending chip sorting and complete-list ranks.
-- JPEG uses only Y/YES consent without conflict for full names. GDPR/GDPR Consent
-  has priority, JPOT is the specified fallback; all other values use first/last initials.
-  Initials are pseudonymised, not guaranteed anonymous.
-- One high-resolution JPEG with every qualifier independently of filters. Columns:
-  RANK | PLAYER NAME | QUALIFIED FROM | CHIP COUNT. No nationality in JPEG.
-- Tournament name/date/24-hour circular time picker, Genting Casino Stratford logo,
-  responsible-gambling artwork, original layout and styles.
-- Preview/download/manual save/supported sharing use the same JPEG; backup/restore.
+- **Tournament details:** series presets; name, date, 24-hour time picker, tournament day (default "Day 2");
+  structure single flight (with flight name) or multiple flights 1A-1H; places paid, Day 2 big blind, prize pool,
+  guarantee, 1st place, min cash, Day 2 start.
+- **Logos and colours:** tournament logo per series or per date; two header logo slots (left / right, size 50-150 %,
+  swap, logo library); background colours from the left, right or both logos, or manual colours, changing by day.
+- **Import:** several .xls / .xlsx files at once (Entries and Re-Entries, also HTML/XML reports named .xls), drag and
+  drop on a computer, replace / remove with 30-second undo. Files without a Flight column and custom flight names are
+  accepted.
+- **Review:** staff table with filters, presentation mode, duplicate groups that block the export until resolved,
+  country recognition (249 ISO 3166-1 entries plus England, Scotland, Wales, Northern Ireland) with local SVG flags
+  and a manual choice for unknown values.
+- **Keeping work:** tournament history in the browser, session backup file to move to another device.
+- **Export:** Instagram post 1080 x 1080 (default), Story 1080 x 1920, Full leaderboard. Multi-page export with
+  PREVIOUS / NEXT and DOWNLOAD ALL PAGES; download, share and manual save.
+- **JPEG content:** two header logos, tournament name, day line, date / time / qualified; PRIZE POOL pill (loading mark
+  while provisional, topped up to the guarantee when final); `CHIP COUNTS SO FAR · N flights remaining` or
+  `FINAL CHIP COUNTS`; `PAGE X OF Y`; red rule; columns rank (medals for 1-3), flag, PLAYER, FLIGHT, BB (only with a
+  Day 2 big blind), exact CHIPS; chip leader highlighted; Responsible Gambling band.
+- **Pagination:** players shared evenly over the fewest pages - up to 20 per page for Post and Story, up to 40 for the
+  Full leaderboard (e.g. 29 = 15 + 14).
+- **Consent:** only GDPR = Y / YES shows a full name, country and flag on the JPEG; everyone else gets initials.
+  Initials are pseudonymised, not guaranteed anonymous. The staff view keeps the originals.
+- **Updates:** the running version is shown at the top with CHECK FOR UPDATES / UPDATE NOW (see `docs/UPDATES.md`).
 
-Player files/records remain browser-local in IndexedDB/localStorage. No real player
-data is included in this repository. Changing origin to Netlify does not transfer
-browser data: save a private session backup on the old origin and restore on the new
-one. Backups contain full staff data; protect them. Browser storage is not authentication.
+## Run and check
 
+Node >= 22.12 (CI uses 24).
 
-## Review configuration
+```
+npm ci
+npm test                       # 164 tests: 158 pass, 6 skipped (need private real workbooks)
+node scripts/verify-build.mjs  # every dist/ file must match docs/version49-manifest.json
+npm run build                  # verify-build + compile the authentication functions
+npm start                      # local server for regression checks only - UNPROTECTED, never expose it
+```
 
-- Base: repository root (.)
-- Build: npm run build:netlify — still intentionally blocked
-- Publish: private-publish (never dist)
-- Functions: netlify/functions
-- Runtime: Node 24
-- Function environment: APP_ORIGIN, ADMIN_USER_ID, AUTH_SESSION_KEY (see setup guide)
+Real-workbook tests read `GENTING_REAL_FIXTURES` from a folder outside the repository. Never commit real player data.
 
-Only auth metadata and an encrypted, short-lived Identity access token enter Netlify Blobs.
-No player upload API exists. Logout/session expiry clears the app's local data on the login page;
-save a private backup before signing out if you need to restore your session later.
-The old public Sites application is unchanged and is not protected by this GitHub branch.
+## Repository layout
 
-Private workbook checks use GENTING_REAL_FIXTURES outside the repository; never commit fixtures.
-The original main is preserved on backup/main-before-version-49-2026-11-06.
+- `dist/` - the app (ES modules, no build step; vendored SheetJS and Montserrat in `dist/vendor/`, flags in `dist/flags/`).
+- `test/` - Node tests. `docs/` - context, update, countries and authentication guides; `docs/version49-manifest.json`.
+- `auth/`, `netlify/functions/`, `scripts/netlify-*.mjs`, `netlify.toml`, `private-publish/` - login-protected
+  deployment prepared for a controlled test (see below).
+- `desktop-tools/` - copies of the owner's local scripts (version stamp, Netlify publish, local checks); their paths
+  assume the owner's Desktop folder layout.
 
-## V50 audit fixes (branch claude/v50-audit-improvements)
+## Deployment
 
-- Chrome/help links use the current address; no link to the old public copy remains.
-- Uploading a file whose name is already loaded asks: replace it, or keep both (the new one becomes "name (2).xlsx").
-- Duplicate review: each group shows name, Player ID, flight, chips and source. KEEP HIGHEST STACK removes the lower stacks;
-  DIFFERENT PLAYERS keeps all. Decisions are stored with the exact group, so a later file change re-opens review.
-- Session expiry or a network problem no longer clears local data: the app returns to sign-in and the files are still there.
-  Only LOG OUT clears local player data. A notice appears 5 minutes before the session ends.
+Nothing in this repository deploys automatically, and nothing is published without the owner's approval.
 
-## Tournament branding (branch claude/v50-tournament-branding, local review)
+- **Current live site:** updated manually from the owner's laptop with `desktop-tools/publish_netlify.mjs` (run from
+  his Desktop project folder). See `AGENTS.md`.
+- **Login-protected deployment (prepared, not live):** the repository build `npm run build:netlify` is intentionally
+  blocked; only `private-publish/404.html` is public and Netlify Functions serve the app after an Identity login.
+  `netlify/functions/gateway.mjs` lists one exact path per `dist/` file. Setup and acceptance checks:
+  `docs/AUTHENTICATION-SETUP.md` and `docs/CONTROLLED-NETLIFY-TEST.md`. The Netlify project named there does not
+  exist in the owner's current Netlify account (checked 1 Dec 2026).
 
-- Tournament settings card: UPLOAD TOURNAMENT LOGO (PNG, JPEG, WebP, max 10 MB) with thumbnail, REPLACE LOGO and REMOVE LOGO.
-- The logo is saved in this browser per tournament name (recurring series); "Only for this date" overrides it for one edition.
-- JPEG: Genting top-left and the tournament logo top-right in two equal zones with symmetric margins, framed by their visible
-  (non-transparent) part and drawn from the original image. Without a tournament logo the right zone stays empty.
-- Tournament name centred below the header (max two lines), then date and 24-hour time on one line, e.g. "24 Nov 2026 · 18:15".
-- Download name: <Tournament>_<YYYY-MM-DD>_Day2_Leaderboard_<W>x<H>.jpg. Logos are not part of session backups.
+Function environment values (`APP_ORIGIN`, `ADMIN_USER_ID`, `AUTH_SESSION_KEY`, `TEST_*`) live in Netlify only, never
+in this repository.
 
-## V51 leaderboard pages and social formats (branch claude/v51-multi-page)
+## History
 
-- **Pages:** at most 20 players per column and 40 per JPEG. Longer leaderboards are split into full pages of 40 in rank order (120 players = 3 pages; up to 160 = 4 pages; more still export). Every page has the same size and type; a page with 20 or fewer players uses one centred column.
-- **Formats:** Full leaderboard, Post 1080 x 1080 (15 per page) and Story 1080 x 1920 (20 per page, 250 px top and bottom left clear for Instagram).
-- **Header:** "<name> · Day 2", date and time, "N qualified · £X prize pool", and optionally "1st place £X · min cash £Y". Page number small at the bottom right.
-- **Frame:** equal visible gaps above the header, between header and table, between table and the responsible gambling band, and under the band. A thin line marks the end of the table.
-- **Table:** chip leader row framed in gold; ranks 1-3 in gold, silver and bronze discs; optional Day 2 big blind shows each stack in BB; places paid draws a gold line under the last paid place.
-- **Export:** page switcher, DOWNLOAD ALL PAGES, SAVE & SHARE ALL PAGES, numbered filenames (`..._1of3_...jpg`).
-- **Checks before export:** plain warnings above GENERATE (missing name or date, invalid amounts, prizes that do not add up, places paid not below the qualified count, stacks under 1 BB). They never block the export.
-- **Fields:** tournament details in rows across the page (two columns on phones). Session backups keep the new fields; older backups still restore.
-- Tests: `npm test` (138 pass, 6 skipped because they need the real fixtures).
+- **V49** - recovered app (multi-file import, duplicate review, GDPR initials, one JPEG) plus authentication review.
+  The original `main` is preserved on `backup/main-before-version-49-2026-11-06`.
+- **V50** - audit fixes and tournament branding (logo per tournament, two-logo header).
+- **V51** - multi-page export, Post and Story formats, big blinds, places paid, presets, history (PR #10).
+- **V52** - cleaner Instagram post: three-line header, status row, FLIGHT column, BB heading (PR #11).
+- **V53** - the 30 Nov 2026 version above: country register and SVG flags, flight structure, two logo slots and colour
+  source, version stamp and update check, balanced pagination; tests, manifest and gateway adapted (PR #12).

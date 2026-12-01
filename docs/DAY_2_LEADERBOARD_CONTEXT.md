@@ -1,120 +1,133 @@
 # Day 2 Leaderboard (Genting Poker Manager) - context
 
-## Versiunea verificata
+Punct de pornire pentru Codex si alti asistenti. Reguli de lucru: `AGENTS.md` (in radacina repository-ului).
+
+## Versiunea verificata (1 decembrie 2026)
 
 | Ce | Valoare |
 |---|---|
-| Data verificarii | 1 decembrie 2026 |
-| Identificator versiune | `2026.11.30-2048-40638afffe` (publicata 2026-11-30 20:48 UTC) |
-| Sursa folosita pentru acest document | `Desktop\Genting Poker Manager V51 TEST\app` |
-| Deploy Netlify verificat | https://genting-poker-manager-adrian.netlify.app (site privat, ID `a195f1f6-82bf-4366-89bf-dfa09332703d`) |
+| Identificator versiune | `2026.11.30-2048-40638afffe` (construita 2026-11-30 20:48 UTC) |
+| Repository | github.com/adriancarnariu-coder/genting-poker-manager |
+| Branch de lucru | `claude/v53-nov30-local` |
+| Commit-uri V53 | `7703aa7b7325b9e36a283911d7d628399c7ff346` (copie exacta a aplicatiei in `dist/`), `e17152e2e3d1abbe858c74834babf47d0494264d` (teste, manifest, gateway adaptate), apoi commit-ul cu aceasta documentatie |
+| Pull request | #12 catre `test/v49-netlify`: deschis, CI `verify` reusit, **nemerge-uit** (decizia lui Adrian: ramane deschis pentru Codex) |
+| Site Netlify | https://genting-poker-manager-adrian.netlify.app (privat), proiect `genting-poker-manager-adrian` |
+| Deploy activ | `6b0de14a3226bc2c41150ef7`, "Day 2 Leaderboard update 2026-11-30 20:48", productie, publicat 2026-11-30 20:49 UTC |
+| Legatura Netlify - GitHub | **Nu exista.** Site-ul a fost urcat manual de pe laptop; un push sau un merge nu schimba site-ul. |
 
-Cum am verificat:
+Cum s-a verificat:
 
-- Am recalculat hash-ul versiunii (aceeasi metoda ca `tools/stamp_version.mjs`, doar citire) pe `V51 TEST\app` si pe `NETLIFY FINAL`. Ambele dau `40638afffe`, identic cu versiunea stampilata, deci fisierele nu s-au schimbat dupa publicare.
-- Pe site, `version.json` raspunde cu aceeasi versiune. 12 fisiere principale (`app.js`, `model.js`, `branding.js`, `session-backup.js`, `updates.js`, `version.js`, `countries*.js`, CSS) au acelasi SHA-256 ca local. `index.html` difera doar prin scriptul de bara Netlify adaugat la final de Netlify (`/.netlify/scripts/hud`, site privat).
-- Scripturile locale de verificare trec: `tools/test_countries.mjs`, `test_flights.mjs`, `test_pages.mjs`, `test_updates.mjs`.
+- Amprenta versiunii recalculata (metoda din `desktop-tools/stamp_version.mjs`, doar citire) pe copia locala si pe
+  `NETLIFY FINAL`: ambele `40638afffe`, identic cu versiunea stampilata.
+- `dist/` de pe branch este identic, fisier cu fisier, cu `Desktop\Genting Poker Manager V51 TEST\app`.
+- Pe site, `version.json` raspunde cu aceeasi versiune si 15 fisiere comparate (cod, cititor Excel, steaguri) au
+  acelasi SHA-256 ca local. `index.html` difera doar prin scriptul adaugat de Netlify pentru site-ul privat.
+- Pe branch: `npm test` 164 teste, 158 trec, 6 sarite (fisiere reale absente), 0 pica; `verify-build` 281 fisiere.
+- Scripturile locale (`test_countries`, `test_flights`, `test_pages`, `test_updates`) trec pe copia de pe Desktop.
 
-## Atentie: GitHub este in urma
+Celelalte branch-uri sunt mai vechi: `test/v49-netlify` (`3ba1a44`, V52, 27 nov), `main` (`13a0dfe`, 3 nov).
 
-- Repository: github.com/adriancarnariu-coder/genting-poker-manager.
-- Cel mai nou commit acolo: `3ba1a4430fb1fb0380fdb054ee16a9eaad284ec6` pe `test/v49-netlify` (merge PR #11, 27 nov 2026), cu acelasi continut ca `claude/v52-clean-image` `70d9c59`. `main` (`13a0dfe`, 3 nov 2026) e mult mai vechi.
-- Modificarile din 30 noiembrie (steaguri SVG, structura turneului, doua logouri in antet, sursa de culori, buton de update, versiune, paginare egala) exista **doar local si pe Netlify**. Nu sunt in niciun commit.
-- Nu am sincronizat nimic: o sincronizare ar insemna un commit nou pe GitHub, iar asta nu s-a cerut. Codul local nu a fost atins.
-- Site-ul vechi de test `rad-choux-bf08c0.netlify.app` raspunde acum cu 404 (nu mai exista).
+## Decizii confirmate de Adrian
 
-## Unde sunt fisierele
+- **Paginare echilibrata** (confirmat 1 dec 2026): jucatorii se impart cat mai egal pe numarul minim de pagini,
+  primele pagini primesc jucatorul in plus. Maxim 20 pe pagina pentru Post si Story, maxim 40 pentru Full
+  leaderboard. Exemple: 21 = 11 + 10, 29 = 15 + 14, 45 = 15 + 15 + 15, 69 = 18 + 17 + 17 + 17, 153 = 20 + 7 x 19;
+  Full leaderboard 45 = 23 + 22. Nu se revine la "20 + 20 + rest".
+- PR #12 ramane deschis, fara merge; nimic nu se publica fara acordul lui.
+- Regula GDPR ramane neschimbata (detalii mai jos).
+
+## Unde sunt fisierele pe laptop
 
 | Folder pe Desktop | Ce este |
 |---|---|
-| `Genting Poker Manager V51 TEST\app` | **Sursa de lucru**, versiunea de mai sus. Pornire locala: `Start V51 TEST.bat` -> http://127.0.0.1:3003 (fara internet). |
-| `Genting Poker Manager NETLIFY FINAL` | Copia publicata (aceleasi fisiere + `_headers`). O scrie `tools/publish_netlify.mjs`. |
-| `Genting Poker Manager V51 TEST - backup before ...` (8 foldere, 30 nov) si `NETLIFY FINAL - backup before ...` (2) | Copii de siguranta facute inainte de fiecare schimbare din 30 nov. Mai vechi. |
-| `Genting Poker Manager NETLIFY` si `NETLIFY FINAL.zip` (27 nov) | V52 din 27 nov, mai vechi. |
-| `Genting Poker Manager\app` | V51 (27 nov), aplicatia "normala" pe port 3001, mai veche. |
-| `roiect genting aplicatie` | Alt proiect (Genting Poker Marketing Studio), nu acesta. |
+| `Genting Poker Manager V51 TEST\app` | Copia de lucru locala, aceeasi versiune. Pornire: `Start V51 TEST.bat` -> http://127.0.0.1:3003 (merge fara internet). |
+| `Genting Poker Manager NETLIFY FINAL` | Copia publicata (aceleasi fisiere + `_headers`), scrisa de `tools/publish_netlify.mjs`. |
+| `... - backup before ...` (30 nov) | Copii de siguranta facute inainte de fiecare schimbare din 30 nov. Mai vechi. |
+| `Genting Poker Manager NETLIFY`, `NETLIFY FINAL.zip` (27 nov) | V52, mai vechi. |
+| `Genting Poker Manager\app` | V51 (27 nov), port 3001, mai veche. |
+| `roiect genting aplicatie` | Alt proiect (Genting Poker Marketing Studio). |
 
-Alte documente in `Genting Poker Manager V51 TEST`: `UPDATES.md` (butonul de update si publicarea), `COUNTRIES_AND_FLAGS.md` (tari si steaguri).
+Doar pe laptop (nu sunt pe GitHub): `logos/bps_logo.png`, `logos/thmc_logo_original.webp`, `server.py`,
+`Start V51 TEST.bat`, `CITESTE-MA.txt` (text vechi, mai spune ca folderul e "doar test") si folderul `.netlify`.
 
 ## Ce face aplicatia
 
-Aplicatie web care ruleaza complet in browser (fara server de date). Staff-ul incarca fisierele Excel de Entries / Re-Entries ale flighturilor de Day 1, verifica jucatorii calificati si exporta clasamentul de Day 2 ca imagine JPEG pentru Instagram sau afisare.
+Aplicatie web care ruleaza complet in browser. Staff-ul incarca fisierele Excel Entries / Re-Entries ale
+flighturilor de Day 1, verifica jucatorii calificati si exporta clasamentul de Day 2 ca JPEG. Fisierele, jucatorii si
+imaginile raman in browser (IndexedDB `genting-manager-rebuilt` si `localStorage`); pe site se publica doar codul.
 
-- Fisierele Excel, jucatorii si imaginile nu pleaca din browser. Se salveaza in IndexedDB (`genting-manager-rebuilt`) si `localStorage`.
-- Pe Netlify se publica doar codul (folderul `app`), fara date.
-
-### 1. Detalii turneu (sus)
-
-- Versiune curenta, **CHECK FOR UPDATES** / **UPDATE NOW** (vezi `UPDATES.md`).
-- Series preset (salveaza: nume, ora, flighturi, big blind, GTD, format, structura, zi).
-- Tournament, Date, Time (selector de ora 24h).
-- **Tournament day** (implicit "Day 2") si **Tournament structure**: Single flight sau Multiple flights.
-  - Single flight: camp **Flight name**; prize pool-ul e final imediat.
-  - Multiple flights: **Flights in this event** 1-8 (1A-1H).
-- Places paid (ITM), **Day 2 big blind**, Prize pool £, Guarantee (GTD) £, 1st place prize £, Min cash £, Day 2 starts.
-- Logo turneu (upload, doar pentru data asta optional) si **Header logos**: logo stanga si dreapta, upload/remove, marime 50-150%, **SWAP**, **Logo library** cu cautare.
+### 1. Detalii turneu
+- Versiunea curenta, **CHECK FOR UPDATES** / **UPDATE NOW** (`docs/UPDATES.md`).
+- Series preset (nume, ora, flighturi, big blind, GTD, format, structura, zi).
+- Tournament, Date, Time (selector 24h), **Tournament day** (implicit "Day 2").
+- **Tournament structure:** Single flight (camp Flight name; prize pool final imediat) sau Multiple flights (1A-1H).
+- Places paid (ITM), **Day 2 big blind**, Prize pool £, Guarantee (GTD) £, 1st place £, Min cash £, Day 2 starts.
+- Logo turneu (si "Only for this date") si **Header logos**: stanga / dreapta, marime 50-150 %, SWAP, Logo library.
 
 ### 2. Import si verificare
-
-- Upload Excel (.xls / .xlsx, si drag & drop pe laptop). Cititor Excel local: `vendor/xlsx.full.min.cjs` (SheetJS).
-- Lista de fisiere (inlocuire, stergere, undo 30 s), Tournament history (salvare / redeschidere turneu), Session backup (fisier pentru alt dispozitiv; contine date de jucatori).
-- Duplicate: grupuri de revizuit; exportul e blocat pana sunt rezolvate ("keep highest stack" pe acelasi Player ID).
-- Tabel staff: RANK, PLAYER NAME, NATIONALITY, QUALIFIED FROM, CHIP COUNT, cu filtre. Tabelul din pagina **nu** are coloana BB; BB apare doar pe JPEG.
-- Tari: recunoastere exacta din coloana de nationalitate (249 ISO + Anglia, Scotia, Tara Galilor, Irlanda de Nord), alegere manuala pentru valori necunoscute / ambigue (vezi `COUNTRIES_AND_FLAGS.md`).
+- Upload .xls / .xlsx, drag & drop pe laptop, inlocuire, stergere, undo 30 s.
+- Fisiere fara coloana Flight si nume de flight personalizate sunt acceptate.
+- Duplicate: grupuri de rezolvat; exportul e blocat pana sunt rezolvate.
+- Tabel staff (RANK, PLAYER NAME, NATIONALITY, QUALIFIED FROM, CHIP COUNT) cu filtre si presentation mode. BB nu
+  apare in tabel, doar pe JPEG.
+- Tari: 249 ISO + Anglia, Scotia, Tara Galilor, Irlanda de Nord; alegere manuala pentru valori necunoscute
+  (`docs/COUNTRIES_AND_FLAGS.md`).
+- Tournament history si Session backup.
 
 ### 3. Export JPEG
-
 - Confirmare politica de confidentialitate obligatorie.
-- **GDPR**: doar GDPR = Y sau YES afiseaza numele complet si steagul; altfel initiale, fara tara. Regula nu trebuie schimbata.
-- Formate: **Instagram post 1080 x 1080** (implicit), Full leaderboard (pana la 40/pagina), Story 1080 x 1920.
-- Steaguri langa nume (on/off), fundal: culori din sursa aleasa (logo stanga / dreapta / ambele / manual, se schimba pe zile) sau Genting dark.
-- Generare, descarcare, share, mai multe pagini cu PREVIOUS / NEXT / DOWNLOAD ALL PAGES.
+- **GDPR:** doar GDPR = Y / YES (fara conflict) arata numele complet, tara si steagul; ceilalti au initiale.
+- Formate: **Instagram post 1080 x 1080** (implicit), Story 1080 x 1920, Full leaderboard.
+- Steaguri on/off; fundal din sursa de culori (logo stanga / dreapta / ambele / manual, pe zile) sau Genting dark.
+- PREVIOUS / NEXT, DOWNLOAD ALL PAGES, share, salvare manuala.
 
-### Ce contine imaginea (post / Story)
+### Continutul imaginii (Post / Story)
+- Antet: doua logouri, numele turneului cu majuscule centrat pe poster, linia zilei ("DAY 2"), data · ora · N qualified.
+- Pastila PRIZE POOL: provizoriu cu semn de asteptare; final fara semn, cel putin cat GTD-ul.
+- Deasupra tabelului: `CHIP COUNTS SO FAR · N flights remaining` sau `FINAL CHIP COUNTS` in stanga, `PAGE X OF Y` in
+  dreapta, apoi linia rosie `#cc1428`.
+- Tabel: loc (medalii 1-3, fara eticheta RANK), steag, PLAYER, FLIGHT (`1A`..`1H` sau numele flightului), BB,
+  CHIPS exacte (`1,720,000`), chip leader evidentiat. Jos banda Responsible Gambling.
 
-- Antet: doua logouri (stanga Genting, dreapta logo turneu), intre ele numele turneului cu majuscule, linia zilei ("DAY 2") si "data · ora · N qualified".
-- Rand deasupra tabelului:
-  - stanga: `CHIP COUNTS SO FAR · N flights remaining` cat timp lipsesc flighturi, `FINAL CHIP COUNTS` dupa ce toate flighturile programate au fisiere importate;
-  - centru: PRIZE POOL (provizoriu cu semn de asteptare, final fara);
-  - dreapta: `PAGE X OF Y`;
-  - sub el, linie rosie `#cc1428`.
-- Tabel: numar loc (medalii pentru primii 3, fara eticheta RANK), steag, PLAYER, FLIGHT (`1A`...`1H` sau numele flightului), BB, CHIPS (exacte, de ex. `1,720,000`), chip leader evidentiat.
-- Jos: banda Responsible Gambling centrata.
+### Big Blinds
+- Coloana BB apare doar daca e completat "Day 2 big blind" (doar cifre, de ex. `6000`).
+- `bbCount(chips, bb) = Math.round(chips / bb)` din chipurile exacte (1,720,000 / 6,000 = 286.67 -> 287).
 
-### Big Blinds (BB)
-
-- Coloana BB apare pe JPEG **doar daca e completat "Day 2 big blind"** (doar cifre, de ex. `6000`). Fara el, coloana lipseste.
-- Calcul din chipurile exacte, rotunjit doar la afisare: `bbCount(chips, bb) = Math.round(chips / bb)` (1,720,000 / 6,000 = 286.67 -> 287).
-
-### Paginare (in versiunea verificata)
-
-- Post si Story: maxim 20 pe pagina, jucatorii **impartiti egal pe numarul minim de pagini**, primele pagini primesc un jucator in plus. Exemple masurate: 21 = 11 + 10, 29 = 15 + 14, 45 = 15 + 15 + 15, 69 = 18 + 17 + 17 + 17, 153 = 20 + 7 x 19.
-- Full leaderboard: maxim 40, tot impartit egal (45 = 23 + 22).
-- Nota: pe 27 nov Adrian ceruse explicit "fix 20 pe pagina, ultima pagina cu restul". Versiunea din 30 nov foloseste impartirea egala. Confirma cu Adrian care regula ramane.
-
-## Fisiere principale (`app`)
+## Fisiere principale (`dist/`)
 
 | Fisier | Rol |
 |---|---|
-| `index.html` | Interfata (un singur ecran). |
-| `app.js` | Logica interfetei: import, stocare, istoric, backup, export, logouri, culori, update. |
-| `model.js` | Model si desenare: parsare Excel, GDPR, duplicate, clasament, paginare, `drawSocial` (post / Story), `drawLeaderboard` (full), BB. |
-| `branding.js` | Logouri: decupare, incadrare, paleta de culori, nume fisier export, format data. |
-| `countries.js`, `countries-data.js`, `flags/` | Recunoastere tari si 253 steaguri SVG locale (+ `unknown.svg`). |
-| `session-backup.js` | Backup sesiune si istoric turnee. |
-| `view-mode.js` | Mesaje, preseturi pe serie. |
-| `updates.js`, `version.js`, `version.json` | Versiune si verificare update. |
-| `excel-import.js`, `excel-worker.js`, `vendor/` | Cititor Excel, font Montserrat, licente. |
-| `jpeg-actions.js`, `jpeg-save-as.js`, `clock-picker.*`, `style.css`, `theme.css` | Salvare JPEG, selector ora, stiluri. |
+| `index.html` | Interfata (un ecran). |
+| `app.js` | Interfata: import, stocare, istoric, backup, export, logouri, culori, update. |
+| `model.js` | Parsare Excel, GDPR, duplicate, clasament, paginare, desenare JPEG, BB. |
+| `branding.js` | Logouri: decupare, incadrare, paleta, nume fisier, data. |
+| `countries.js`, `countries-data.js`, `flags/` | Tari si 253 steaguri SVG locale (+ `unknown.svg`, licenta MIT). |
+| `session-backup.js`, `view-mode.js` | Backup, istoric, preseturi, mesaje. |
+| `updates.js`, `version.js`, `version.json` | Versiune si verificare update (version.* sunt generate). |
+| `excel-import.js`, `excel-worker.js`, `vendor/` | Cititor Excel (SheetJS), font Montserrat, licente. |
+| `jpeg-actions.js`, `jpeg-save-as.js`, `clock-picker.*`, `style.css`, `theme.css` | Salvare JPEG, ora, stiluri. |
 | `logo-ui.svg`, `logo.jpg`, `responsible-gambling.png` | Logo Genting, banda RG. |
 
 ## Publicare
 
-- `node tools/publish_netlify.mjs`: stampileaza versiunea, ruleaza testele, copiaza in `NETLIFY FINAL`, publica pe site-ul de mai sus (Production) si verifica fisierele online. Necesita Netlify CLI logat; nu exista token sau parola in proiect.
-- `node tools/publish_netlify.mjs --verify`: compara site-ul cu `NETLIFY FINAL`, fara deploy.
-- Nu publica fara acordul lui Adrian.
+- Numai cu acordul lui Adrian. Pasii exacti sunt in `AGENTS.md` (sectiunea Publishing).
+- `desktop-tools/publish_netlify.mjs` ruleaza de pe laptop din folderul `Genting Poker Manager V51 TEST`: stampileaza
+  versiunea, ruleaza verificarile, copiaza in `NETLIFY FINAL`, publica in productie si verifica online. Are nevoie de
+  Netlify CLI logat; in proiect nu exista token sau parola. `--verify` compara site-ul fara deploy.
+- Varianta cu login din repository (`auth/`, `netlify/functions/`) e pregatita, dar nu e folosita de site-ul actual.
+  Proiectul Netlify din `docs/CONTROLLED-NETLIFY-TEST.md` nu exista in contul actual.
+
+## Acces verificat (1 dec 2026)
+
+- GitHub: `git fetch` / `push` functioneaza pe acest laptop.
+- Netlify: Netlify CLI logat pe laptop; un singur proiect in cont (`genting-poker-manager-adrian`).
+- Composio: logat; conectat doar Google Drive (GitHub si Netlify nu sunt conectate prin Composio).
+- Google Drive: folderul `ADRIAN AI WORKSPACE` accesibil (9 subfoldere `00`-`08`); nu contine documente despre
+  aceasta aplicatie.
 
 ## Securitate
 
-- Folderul publicat (`NETLIFY FINAL`, versiunea de mai sus) nu contine parole, chei, tokenuri, emailuri, adrese externe sau fisiere Excel / date de jucatori (verificat 1 dec 2026). ID-ul site-ului Netlify din `tools/publish_netlify.mjs` nu e secret.
+- Folderul publicat nu contine parole, chei, tokenuri, emailuri, adrese externe sau date de jucatori (verificat 1 dec
+  2026). ID-ul site-ului Netlify din `desktop-tools/publish_netlify.mjs` nu e secret.
 - Site-ul Netlify e privat (cere login Netlify).
+- Nu se pun niciodata date reale de jucatori in repository, teste sau CI.
