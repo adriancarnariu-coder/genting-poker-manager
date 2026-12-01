@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "3327c897d1a441e039b090f09ade7e0133e1ec2db74a1a9ef2de6df3f04866c0",
-      "bytes": 19391,
+      "sha256": "2e4a3ef98e6f303b6fdb11324fb72d52bcf4c0cbc23efdf55da35b0cddb725cc",
+      "bytes": 22019,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -2463,6 +2463,13 @@
         "dist/updates.js",
         "dist/version.js",
         "dist/version.json"
+      ]
+    },
+    {
+      "version": "V55 work in progress",
+      "description": "V55 work in progress (UNTESTED): index.html reorganised into eight sections, all ids kept.",
+      "files": [
+        "dist/index.html"
       ]
     }
   ]
