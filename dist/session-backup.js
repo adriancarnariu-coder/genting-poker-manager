@@ -21,6 +21,8 @@ export function parseSessionBackup(value){
   if(field in details){if(typeof details[field]!=='string'||details[field].length>40)fail('invalid poster setting.');v54[field]=details[field];}
  }
  if('showFlags' in details){if(typeof details.showFlags!=='boolean')fail('invalid flag setting.');v54.showFlags=details.showFlags;}
+ // V55: a Seat Draw removed by the user stays removed (also table / seat columns from the Day 1 files).
+ if('seatsOff' in details){if(typeof details.seatsOff!=='boolean')fail('invalid seat setting.');v54.seatsOff=details.seatsOff;}
  if('completedFlights' in details){
   if(!Array.isArray(details.completedFlights)||details.completedFlights.length>8||details.completedFlights.some(value=>typeof value!=='string'||! /^[A-H]$/.test(value)))fail('invalid completed flights.');
   v54.completedFlights=details.completedFlights;

@@ -19,7 +19,7 @@ test('V55 layout keeps every V54 control id and adds the logo library dialog',()
  for(const id of ['logo-library','open-library','close-library','library-upload','library-title'])assert(ids.includes(id),id);
  assert.equal((html.match(/class="slot-pick"/g)||[]).length,2,'Select from library on both sides');
  assert.equal((html.match(/class="slot-upload"/g)||[]).length,2,'upload on both sides');
- assert(/<details[^>]*id="seat-import"/.test(html),'Seat Draw import stays optional and collapsed');
+ assert(/<input type="file" id="seat-upload"[^>]*hidden>/.test(html),'one visible Seat Draw import button; the file input itself is hidden');
  assert(/<dialog id="logo-library"/.test(html)&&!/<dialog id="logo-library"[^>]*\sopen/.test(html),'library closed by default');
 });
 
@@ -39,10 +39,26 @@ test('V55 import fix: a stopped local server is reported as such; the reader is 
  assert.equal(typeof preloadExcelLibrary,'function');assert(app.includes('preloadExcelLibrary();'),'preload called when the app starts');
 });
 
-test('V55 Seat Draw shortcuts: Import Seat Draw Excel next to the upload, Review Seat Matches, Generate Both Posters',()=>{
- assert(/id="upload-button"[\s\S]{0,400}id="open-seat-import"[^>]*>IMPORT SEAT DRAW EXCEL<\/button><span class="optional-tag">Optional<\/span>/.test(html),'button next to UPLOAD EXCEL FILES, marked Optional');
- assert(html.includes('<summary>Review Seat Matches</summary>')&&ids.includes('seat-match-summary'));
+test('V55 Seat Draw flow: one import button beside the upload, Review Seat Matches, Remove Seat Draw, preview beside the image',()=>{
+ assert(/class="import-card import-main"[\s\S]{0,300}id="upload-button"[\s\S]*?class="import-card import-seat"[\s\S]{0,200}<span class="optional-tag">Optional<\/span><\/h3><button id="open-seat-import"[^>]*>IMPORT SEAT DRAW EXCEL<\/button>/.test(html),'two import cards side by side, Optional label');
+ assert.equal((html.match(/IMPORT SEAT DRAW EXCEL<\/button>/g)||[]).length,1,'a single Seat Draw import button');
+ assert(!/>\s*Import Seat Draw\s*<input/.test(html),'no second visible Choose File in the Seat Draw panel');
+ assert(/id="seat-status"[^>]*>No Seat Draw imported<\/p>/.test(html),'status at the top');
+ assert(/class="seat-actions"><details id="seat-review" hidden><summary>Review Seat Matches<\/summary>[\s\S]*?<button id="seat-clear"[^>]*>REMOVE SEAT DRAW<\/button>/.test(html),'Review left, Remove right');
  assert(/id="generate"[^>]*>GENERATE LEADERBOARD<\/button><button id="generate-both"[^>]*disabled[^>]*>GENERATE BOTH POSTERS<\/button>/.test(html),'Generate Both Posters in the export actions, off by default');
+ assert(/id="preview-area"[\s\S]*id="preview-type-field"[\s\S]*id="preview-label"[\s\S]*id="jpeg-pages"[\s\S]*id="jpeg"[\s\S]*id="download"[\s\S]*id="download-all"[\s\S]*id="export-both"/.test(html),'poster choice, pages and downloads grouped with the image');
  assert(app.includes("posterType.value='both'"),'reuses the Generate Both poster option');
- for(const id of ['seat-upload','seat-mapping','seat-editor','seat-layout','seat-sort'])assert(ids.includes(id),id);
+ assert(app.includes("previewChoice=choice==='both'?'seat':choice"),'after Generate Both the Seat Draw poster is shown first');
+ assert(/seat-clear'\)\.onclick=\(\)=>\{\s*if\(!confirm\(/.test(app),'Remove asks first');
+ assert(app.includes('seatsOff=true')&&app.includes('seatsOff,officialSeats'),'removal saved with the tournament');
+ assert(app.includes("seatsOff&&officialSeats===null?{...row,table:'',seat:''}"),'Day 1 table / seat columns ignored after removal');
+ for(const id of ['seat-upload','seat-mapping','seat-editor','seat-layout','seat-sort','seat-match-summary'])assert(ids.includes(id),id);
+});
+
+test('V55 Remove Seat Draw is kept in session backups and history',async()=>{
+ const {serializeSessionBackup,parseSessionBackup}=await import('../dist/session-backup.js');
+ const details={name:'BPS',date:'2026-12-02',time:'18:15',seatsOff:true,officialSeats:null,seatEdits:{}};
+ const restored=parseSessionBackup(serializeSessionBackup([],details));
+ assert.equal(restored.tournament.seatsOff,true,'removal survives a backup / history round trip');
+ assert.throws(()=>parseSessionBackup(serializeSessionBackup([],{...details,seatsOff:'yes'})),/invalid seat setting/);
 });

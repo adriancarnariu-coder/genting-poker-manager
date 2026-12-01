@@ -282,3 +282,47 @@ header .app-head .muted{margin:6px auto 0;max-width:none;font-size:14px}
 .seat-match-summary{margin:8px 0;padding:8px 10px;border:1px solid #63323a;border-radius:8px;background:#2a1c1f;color:#f6c6cc;font-size:13px}
 .seat-match-summary.ok{border-color:#1e8e3e;background:#14251a;color:#b7e1c1}
 #generate-both:disabled{opacity:.5;cursor:not-allowed}
+/* V55 Seat Draw flow: two equal import cards, seat panel, editor and preview area. */
+.compact-ui .upload-panel{display:block}
+.compact-ui .import-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:stretch}
+.compact-ui .import-card{display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #3c4043;border-radius:10px;background:#202124;min-width:0}
+.compact-ui .import-title{display:flex;align-items:center;gap:8px;min-height:24px;margin:0;font:700 13px Arial,sans-serif;letter-spacing:.6px;color:#f1f3f4}
+.compact-ui .import-title label{font:inherit;cursor:pointer}
+.compact-ui .import-card .upload-picker{display:block;width:100%}
+.compact-ui .import-card .upload-picker input[type=file]{width:100%;min-height:48px;box-sizing:border-box}
+.compact-ui #open-seat-import{width:100%;min-height:48px;box-sizing:border-box}
+.compact-ui .import-card .field-note{margin:0}
+.compact-ui .import-card .help-panel{margin:0}
+.compact-ui .upload-panel>.file-box{margin:12px 0 0}
+.compact-ui .upload-panel>#undo-bar{margin:8px 0 0}
+.compact-ui .metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+.compact-ui .seat-panel{display:grid;gap:8px}
+.compact-ui .seat-status{margin:0;font-size:14px;color:#f1f3f4}
+.compact-ui .seat-match-summary{margin:0}
+.compact-ui .seat-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;justify-content:space-between}
+.compact-ui .seat-actions #seat-review{flex:1 1 420px;margin:0}
+.compact-ui .seat-actions #seat-clear{min-height:44px;color:#ed8790;border-color:#63323a;background:transparent}
+.compact-ui .seat-edit-row{display:grid;grid-template-columns:minmax(9rem,1.4fr) minmax(9rem,1.6fr) minmax(6rem,.8fr) minmax(6rem,.8fr) auto auto;gap:8px;align-items:end;padding:8px 0;border-bottom:1px solid #3c4043}
+.compact-ui .seat-field{display:grid;gap:4px;font-size:12px;color:#bdc1c6}
+.compact-ui .seat-edit-row input,.compact-ui .seat-edit-row select{min-height:40px;box-sizing:border-box}
+.compact-ui .seat-edit-row button{min-height:40px}
+.compact-ui .preview-area{display:grid;gap:10px;margin-top:10px}
+.compact-ui .preview-bar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px 16px}
+.compact-ui .preview-bar .format-field{min-width:220px;max-width:320px}
+.compact-ui .preview-label{margin:0;font:700 14px Arial,sans-serif;letter-spacing:.4px;color:#f3d27a}
+.compact-ui .preview-label:empty{display:none}
+.compact-ui .preview-area .page-switcher{margin:0}
+.compact-ui .preview-area #jpeg{max-width:min(100%,640px);height:auto;border-radius:8px;border:1px solid #3c4043}
+.compact-ui .download-actions{margin:0;display:flex;flex-wrap:wrap;gap:8px}
+.compact-ui .download-actions a,.compact-ui .download-actions button,.compact-ui #panel-export .actions button,.compact-ui .page-switcher button{min-height:44px}
+@media(max-width:700px){
+ .compact-ui .import-grid{grid-template-columns:1fr}
+ .compact-ui .seat-edit-row{grid-template-columns:1fr 1fr}
+ .compact-ui .seat-edit-row strong,.compact-ui .seat-edit-row select,.compact-ui .seat-edit-row>label:not(.seat-field),.compact-ui .seat-edit-row button{grid-column:1/-1}
+ .compact-ui .seat-actions>*{flex:1 1 100%}
+ .compact-ui .download-actions>*{flex:1 1 100%;text-align:center}
+ .compact-ui .preview-bar .format-field{max-width:none;flex:1 1 100%}
+}
+.compact-ui .upload-panel>div.import-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;max-width:none;margin:0}
+@media(max-width:700px){.compact-ui .upload-panel>div.import-grid{grid-template-columns:1fr}}
+.compact-ui #open-seat-import{min-height:54px}

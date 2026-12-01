@@ -6,8 +6,8 @@
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "cd40d4b54b87e0558e12bec8a31fa3f41966e51c1ea796efb496c2688feedad8",
-      "bytes": 91778,
+      "sha256": "da9b8b0604893c80ecd098f4579aaa03efcc220d125ec717d5fcc67235c81220",
+      "bytes": 93882,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "25271a400a8a4a1e944e889e389ec802e1b459d4b1cafec072b59cb8293103a3",
-      "bytes": 22502,
+      "sha256": "091090d7dc6e9b71ddedea89d9e2e7d05d5c6429094ef401148e884616fdf75e",
+      "bytes": 23127,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -1901,8 +1901,8 @@
     },
     {
       "path": "dist/session-backup.js",
-      "sha256": "4c2bae416698e553b5f32fa4178433d7b49e8674bef9e27365a63cc15ecd34ed",
-      "bytes": 7745,
+      "sha256": "7fb6bfa46a0ef4f544e86cc78cf08deab2351860c8a263e7535002f8873ced1e",
+      "bytes": 7980,
       "localDeploymentAssetSha256": "c34ad48563a990579247dbdfc0b9c7c27b1f99ef2314e9f068b71a7068de945a",
       "lineEndingsOnly": false
     },
@@ -1915,8 +1915,8 @@
     },
     {
       "path": "dist/theme.css",
-      "sha256": "b9684d7fe4bc91a8c3c756a04a5c050071d4267111e95cc33ba09fa41869f8ba",
-      "bytes": 27702,
+      "sha256": "57434618fc94ce0647ef8f40d8ab3d478c70fb5f567605aac45efb4f190d0b08",
+      "bytes": 31333,
       "localDeploymentAssetSha256": "d2fea6e59b69dc826199b286afac3da58c9544e737b5a833e0379f21cfbc9843",
       "lineEndingsOnly": false
     },
@@ -1953,14 +1953,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "c4f23899ed3ccb9f22cbdbccb60dfe746a0ac6c11672b4335d03a8fe2a5e3828",
+      "sha256": "448e8554bcadb74c1c112e229c88f83cd632ac03bb9c3edead7eac81274b74f1",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "8f02c8291c71439ea54d864cf73652fd898a18b63c3913c270931e69768712fa",
+      "sha256": "0337956c4f50f62ed8779f46c6d84644d7ec501f3d01cd4efc2817d02ae301ee",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
@@ -2490,6 +2490,26 @@
         "dist/excel-import.js",
         "dist/index.html",
         "dist/theme.css",
+        "dist/version.js",
+        "dist/version.json"
+      ]
+    },
+    {
+      "version": "V55 Seat Draw flow",
+      "description": "V55 Seat Draw flow: Seat Draw poster shown first after Generate Both with a clear poster label, poster choice / pages / downloads beside the image, a single Import Seat Draw Excel button, working Remove Seat Draw (also for Day 1 table / seat columns, saved with the tournament), aligned import cards and seat editor.",
+      "files": [
+        "dist/app.js",
+        "dist/index.html",
+        "dist/theme.css",
+        "dist/version.js",
+        "dist/version.json"
+      ]
+    },
+    {
+      "version": "V55 Seat Draw flow (backup)",
+      "description": "V55 Seat Draw removal kept in session backups and history (seatsOff).",
+      "files": [
+        "dist/session-backup.js",
         "dist/version.js",
         "dist/version.json"
       ]

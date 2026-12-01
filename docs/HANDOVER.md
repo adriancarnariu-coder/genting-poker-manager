@@ -8,11 +8,12 @@ Shared progress log for Claude and Codex. Update it after every coherent step (s
 |---|---|
 | Base | V54 `af70a52` (Seat Draw, flight prize pools); work commit `e858bd3` (structure, untested) |
 | Branch | `claude/v53-nov30-local` - PR #12 open, **not merged**; **nothing published to Netlify** (live site is still V53) |
-| App version in `dist/` | V55 `2026.12.01-1708-300067848f` (import fix and Seat Draw shortcuts; stamped locally, not published) |
+| App version in `dist/` | V55 `2026.12.01-1804-ec22801b3b` (Seat Draw flow fixes; stamped locally, not published) |
 | Page structure in 8 sections (`dist/index.html`) | Done, tested |
 | Compact responsive CSS (end of `dist/theme.css`) | Done, tested at 1366, 390 and 360 px (no horizontal scroll) |
 | Visual logo library (`dist/app.js`) | Done, tested |
-| Automated tests | `npm test`: 175 tests, 169 pass, 6 skipped (real fixtures), 0 fail; `verify-build` passes |
+| Automated tests | `npm test`: 176 tests, 170 pass, 6 skipped (real fixtures), 0 fail; `verify-build` passes |
+| Seat Draw flow (preview, single import button, Remove, alignment) | Reproduced, fixed, tested (see below) |
 | Excel import error on Windows (V55 TEST, port 3005) | Cause confirmed, fixed, tested (see below) |
 | Seat Draw shortcuts (Import Seat Draw Excel, Review Seat Matches, Generate Both Posters) | Done, tested |
 | Screenshots | `docs/screenshots/v55/` (Before = V54, After = V55, invented players only) |
@@ -90,6 +91,41 @@ such a tab open.
   works; corrected in Review Seat Matches -> 20 of 20, Generate Both enabled; valid file -> both poster sets generated;
   Compact, Separate columns and Stacked available; no horizontal scroll at 390 px; buttons visible on phone.
   Screenshots: `docs/screenshots/v55/seat_draw_*.png`.
+
+## Seat Draw flow fixes (1 Dec 2026, evening)
+
+**1. "29 of 29 ready" but no table / seat in the preview.** Reproduced with 29 invented players: the Seat Draw poster
+itself renders TABLE and SEAT correctly (checked in the JPEG pixels; table / seat match the Excel file). After
+**Generate Both** the preview always opened on *Final Chip Counts* (the "Preview poster" selector defaulted to it and sat
+far from the image), so the screen showed the chip counts poster. Fix: after Generate Both the Seat Draw poster is
+shown first; a label next to the image says what is shown ("Showing: SEAT DRAW · page 1 of 2"); the poster selector,
+page navigation and downloads sit beside the image; the download buttons name the poster
+("DOWNLOAD SEAT DRAW · PAGE 1", "DOWNLOAD ALL SEAT DRAW PAGES"). Final Chip Counts keeps no seat columns.
+Separate columns, Compact and Stacked checked (`docs/screenshots/v55/seat_posters_separate_compact_stacked_chips.jpg`).
+
+**2. Two import controls.** The Seat Draw panel still had its own "Choose File". Now there is one visible
+**IMPORT SEAT DRAW EXCEL** button (Optional) next to UPLOAD EXCEL FILES; it opens the file picker directly. The panel
+keeps status, column mapping, Review Seat Matches and Remove.
+
+**3. Remove did not stick.** The old button only cleared the separate file; seats that came with the Day 1 reports came
+back. Now **REMOVE SEAT DRAW** (shown only when something is active or pending) asks first, then clears the imported
+seats, corrections and any pending file / mapping, switches off Day 1 table / seat columns for this tournament
+(`seatsOff`, saved with the tournament and in history / backup; source files unchanged), returns to Final Chip Counts,
+removes old Seat Draw JPEGs from the preview and downloads, and shows "No Seat Draw imported". Re-importing (also the
+same file) works at once and clears the flag.
+
+**4. Layout.** Section 4: two equal import cards (Upload Excel Files primary, Import Seat Draw Excel secondary with
+Optional), Uploaded Files full width below, then three equal statistics cards. Section 5: status on top, Review Seat
+Matches left and Remove right; the editor shows visible "Table Number" and "Seat Number" labels (one row on desktop;
+Table and Seat side by side with Apply below on phones). Section 7: the duplicate Generate Both button is hidden when
+the poster type is already "Generate Both". Buttons at least 44 px; one column on phones.
+
+**Tests (headless Edge, Windows launcher server, 29 invented players):** import -> 29 of 29 ready -> Seat Draw 2 pages
+(15 + 14) in Separate / Compact / Stacked -> Generate Both shows Seat Draw first, switch to Final Chip Counts ->
+Remove -> refresh (still removed, 29 players kept) -> Final Chip Counts exported -> re-import of the same file ->
+29 of 29 ready. Remove with Day 1 files that carry Table / Seat: seats off and still off after refresh, the 4 files
+kept. Layout at 1366, 390 and 360 px: no horizontal scroll, one Seat Draw import button, equal import cards.
+`npm test`: 176 tests, 170 pass, 6 skipped, 0 fail.
 
 ## How to start V55 locally (Windows)
 1. Open `Desktop\Genting Poker Manager V55 TEST` and double-click `Start V55 TEST.bat`.

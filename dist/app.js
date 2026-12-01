@@ -29,7 +29,7 @@ function nationalityCell(value){
  return td;
 }
 let presentation=false;
-let officialSeats=null,seatEdits={},completedFlights=[],flightPrizes={},seatReport,posterSets={},pendingSeatSheets=[];
+let seatsOff=false,officialSeats=null,seatEdits={},completedFlights=[],flightPrizes={},seatReport,posterSets={},pendingSeatSheets=[];
 const posterType=$('#poster-type'),seatLayout=$('#seat-layout'),seatSort=$('#seat-sort'),previewType=$('#preview-type');
 const structureInput=$('#tournament-structure'),dayInput=$('#tournament-day'),flightNameInput=$('#flight-name');
 // Header logos and colour source. Saved details without a design keep the original look: Genting left, the
@@ -42,7 +42,7 @@ let db,state={revision:0,files:[]},busy=false,undo=null,timer,url,exportRevision
 const records=()=>state.files.flatMap(f=>f.records.map(r=>({...r,fileId:f.id,sourceFilename:f.filename})));
 const logo=new Image();logo.src='logo-ui.svg';const responsibleBand=new Image();responsibleBand.src='responsible-gambling.png';
 function invalidate(){exportRevision++;$('#jpeg-save-help').open=false;closeJpegViewer();for(const page of Object.values(posterSets).flat())retireJpegArtifact(page);
-posterSets={};$('#preview-type-field').hidden=$('#export-both').hidden=true;jpegPages=[];pageIndex=0;$('#jpeg-pages').hidden=true;jpegArtifact=null;url=null;for(const id of ['download','open-jpeg','share-jpeg','jpeg-save-help'])$('#'+id).hidden=true;$('#download').removeAttribute('href');$('#open-jpeg').removeAttribute('href');$('#jpeg-action-status').textContent='';$('#jpeg').hidden=true;$('#jpeg').removeAttribute('src');$('#export-status').textContent='';}
+posterSets={};$('#preview-type-field').hidden=$('#export-both').hidden=true;if($('#preview-label'))$('#preview-label').textContent='';if($('#download-all'))$('#download-all').hidden=true;jpegPages=[];pageIndex=0;$('#jpeg-pages').hidden=true;jpegArtifact=null;url=null;for(const id of ['download','open-jpeg','share-jpeg','jpeg-save-help'])$('#'+id).hidden=true;$('#download').removeAttribute('href');$('#open-jpeg').removeAttribute('href');$('#jpeg-action-status').textContent='';$('#jpeg').hidden=true;$('#jpeg').removeAttribute('src');$('#export-status').textContent='';}
 function changed(){invalidate();$('#policy').checked=false;}
 function closeUndo(){clearTimeout(timer);undo=null;$('#undo-bar').hidden=true;}
 function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='undefined'&&historyReady)queueMicrotask(renderHistory);const all=records(),rows=displayRows(all,presentation),invalid=invalidRecords(all,{structure:structureInput.value}),groups=duplicateGroups(all);$('#loaded-flights').textContent=loadedFlights(all).length?'Qualified from: '+loadedFlights(all).join(' · '):'Qualified from: —';$('#file-summary').textContent=state.files.length+' '+(state.files.length===1?'file':'files')+' · '+rows.length+' qualified '+(rows.length===1?'player':'players');$('#generate').classList.toggle('export-secondary',!!jpegArtifact);$('#file-count').textContent=state.files.length;$('#player-count').textContent=rows.length;$('#chip-total').textContent=fmt(rows.reduce((s,r)=>s+(r.chips||0),0));$('#files').replaceChildren();
@@ -61,7 +61,7 @@ function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='u
  renderDuplicates(groups);
  $('#save-backup').setAttribute('aria-disabled',String(busy||storageMode==='loading'));$('#restore-backup-file').disabled=$('#confirm-backup-restore').disabled=$('#cancel-backup-restore').disabled=$('#undo-backup-restore').disabled=busy||storageMode==='loading';$('#undo-backup-restore').hidden=!backupUndo;
  updateSeatControls(all);
- $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));{const both=$('#generate-both');if(both){both.disabled=$('#generate').disabled||posterType.querySelector('option[value=both]').disabled;both.title=posterType.querySelector('option[value=both]').disabled?'Import a valid official Seat Draw first.':'';}}
+ $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));{const both=$('#generate-both');if(both){both.disabled=$('#generate').disabled||posterType.querySelector('option[value=both]').disabled;both.title=posterType.querySelector('option[value=both]').disabled?'Import a valid official Seat Draw first.':'';both.hidden=posterType.value==='both';}}
 }
 function confirmReplace(name,existing){try{return window.confirm(`"${name}" is already loaded (${existing.records.length} records).\n\nOK: replace the loaded file.\nCancel: keep both files.`);}catch{return false;}}
 // Open the review panel only when new unresolved groups appear, so staff can collapse it while filtering.
@@ -107,7 +107,7 @@ $('#generate').onclick=async()=>{
   completedFlights:flightEvidence().map(row=>normalizeFlight(row.flight)).filter(Boolean)
  };
  const revision=exportRevision,format=SOCIAL_FORMATS[exportFormat.value],choice=posterType.value;
- const seatDisplay=seatLayout.value,sort=seatSort.value,previewChoice=choice==='both'?previewType.value:choice;
+ const seatDisplay=seatLayout.value,sort=seatSort.value,previewChoice=choice==='both'?'seat':choice;
  const source=records(),chipRows=publicRows(source);
  const types=choice==='both'?['chips','seat']:[choice];
  const seatRows=types.includes('seat')?sortSeats(publicRows(source,seatReport.assignments),sort):[];
@@ -152,7 +152,7 @@ $('#generate').onclick=async()=>{
    return artifact;
   })]));
   previewType.value=previewChoice;
-  $('#preview-type-field').hidden=$('#export-both').hidden=choice!=='both';
+  $('#preview-type-field').hidden=$('#export-both').hidden=choice!=='both';$('#download-all').hidden=false;
   jpegPages=posterSets[previewChoice];
   lastPreview=true;
   for(const id of ['download','open-jpeg','jpeg-save-help','share-jpeg','jpeg'])$('#'+id).hidden=false;
@@ -196,10 +196,11 @@ $('#share-jpeg').onclick=async()=>{const active=jpegPages.length>1?sharedPages()
 
 
 function v54Details(){
- return {officialSeats,seatEdits,completedFlights,flightPrizes,posterType:posterType.value,seatLayout:seatLayout.value,seatSort:seatSort.value,
+ return {seatsOff,officialSeats,seatEdits,completedFlights,flightPrizes,posterType:posterType.value,seatLayout:seatLayout.value,seatSort:seatSort.value,
   exportFormat:$('#export-format').value,showFlags:$('#show-flags').checked,backgroundStyle:$('#background-style').value};
 }
 function restoreV54(value){
+ seatsOff=value.seatsOff===true;
  officialSeats=Array.isArray(value.officialSeats)?value.officialSeats:null;
  seatEdits=value.seatEdits??{};
  completedFlights=Array.isArray(value.completedFlights)?value.completedFlights:[];
@@ -249,7 +250,9 @@ function renderCompletion(){
 }
 function seatPlayers(all){
  const dropped=droppedKeys(all);
- return all.filter(row=>row.qualified&&!dropped.has(row.key));
+ // After Remove Seat Draw, table / seat columns that came with the Day 1 reports are ignored for this project
+ // (the source files are not changed).
+ return all.filter(row=>row.qualified&&!dropped.has(row.key)).map(row=>seatsOff&&officialSeats===null?{...row,table:'',seat:''}:row);
 }
 function updateSeatControls(all){
  const players=seatPlayers(all);
@@ -258,7 +261,10 @@ function updateSeatControls(all){
  for(const option of [...posterType.options].slice(1))option.disabled=!ready;
  $('#seat-options').hidden=!ready||posterType.value==='chips';
  $('#seat-upload').disabled=busy||storageMode==='loading';
- $('#seat-clear').hidden=officialSeats===null;
+ const combinedSeats=!seatsOff&&officialSeats===null&&seatReport.imported;
+ $('#seat-clear').hidden=!(officialSeats!==null||pendingSeatSheets.length||combinedSeats);
+ if(!busy&&officialSeats===null&&!pendingSeatSheets.length&&!seatReport.imported&&!/Reading|could|not|exceeds|Choose|No seat|cannot|empty|invalid/i.test($('#seat-status').textContent))$('#seat-status').textContent='No Seat Draw imported';
+ if(combinedSeats&&/No Seat Draw imported/.test($('#seat-status').textContent))$('#seat-status').textContent='Table and seat taken from the Day 1 files.';
  $('#seat-review').hidden=!seatReport.imported;
  {const summary=$('#seat-match-summary');if(summary){const valid=[...seatReport.assignments.values()].filter(v=>v.table&&v.seat),pairs=new Map();for(const v of valid){const k=v.table+'/'+v.seat;pairs.set(k,(pairs.get(k)||0)+1);}
   const matched=valid.filter(v=>pairs.get(v.table+'/'+v.seat)===1).length;summary.hidden=!seatReport.imported;
@@ -286,7 +292,7 @@ function renderSeatEditor(players){
   if(officialSeats===null)player.hidden=true;
   const inputs=['table','seat'].map(key=>{
    const input=document.createElement('input');
-   input.inputMode='numeric';input.placeholder=key==='table'?'Table Number':'Seat Number';input.value=String(values[key]??'');input.setAttribute('aria-label',`${key} for ${label}`);
+   input.inputMode='numeric';input.placeholder=key==='table'?'Table Number':'Seat Number';input.value=String(values[key]??'');input.setAttribute('aria-label',`${key==='table'?'Table Number':'Seat Number'} for ${label}`);
    return input;
   });
   const skip=document.createElement('input');skip.type='checkbox';skip.checked=!!values.skip;
@@ -300,7 +306,8 @@ function renderSeatEditor(players){
    seatEdits={...seatEdits,[editKey]:edited};
    saveTournamentDetails();refreshPreview();
   };
-  line.append(el('strong',label),player,...inputs,skipLabel,apply);
+  const field=(text,input)=>{const box=el('label','');box.className='seat-field';box.append(el('span',text),input);return box;};
+  line.append(el('strong',label),player,field('Table Number',inputs[0]),field('Seat Number',inputs[1]),skipLabel,apply);
   editor.append(line);
  });
  if(officialSeats!==null&&players.some(player=>!seatReport.assignments.has(player.key))){
@@ -316,7 +323,7 @@ function renderSeatEditor(players){
  }
 }
 // Shortcut next to UPLOAD EXCEL FILES: opens the optional Seat Draw panel and its file picker.
-$('#open-seat-import').onclick=()=>{const box=$('#seat-import');box.open=true;box.scrollIntoView({block:'start',behavior:'smooth'});if(!$('#seat-upload').disabled)$('#seat-upload').click();};
+$('#open-seat-import').onclick=()=>{if(!$('#seat-upload').disabled)$('#seat-upload').click();$('#panel-seat').scrollIntoView({block:'start',behavior:'smooth'});};
 $('#generate-both').onclick=()=>{if($('#generate-both').disabled)return;posterType.value='both';posterType.dispatchEvent(new Event('change',{bubbles:true}));if(!$('#generate').disabled)$('#generate').click();};
 preloadExcelLibrary();
 $('#seat-review').ontoggle=()=>{if($('#seat-review').open&&seatReport)renderSeatEditor(seatPlayers(records()));};
@@ -349,7 +356,7 @@ function renderSeatMapping(sheetIndex=0,headerIndex=0){
   const rows=sheet.rows.slice(headerIndex+1).filter(row=>chosen.some(index=>text(row[index]))).map(row=>seatCells(row,mapping));
   if(!rows.length){$('#seat-status').textContent='No seat assignments found below this header.';return;}
   if(rows.some(row=>Object.values(row).some(value=>value.length>1024))){$('#seat-status').textContent='A selected seat field exceeds 1,024 characters. Check the selected columns.';return;}
-  officialSeats=rows;seatEdits={};pendingSeatSheets=[];box.hidden=true;box.replaceChildren();
+  officialSeats=rows;seatEdits={};seatsOff=false;pendingSeatSheets=[];box.hidden=true;box.replaceChildren();
   $('#seat-status').textContent=`Imported ${rows.length} official seat assignments.`;
   $('#policy').checked=false;saveTournamentDetails();render();
  };
@@ -366,8 +373,10 @@ $('#seat-upload').onchange=async event=>{
  finally{busy=false;render();}
 };
 $('#seat-clear').onclick=()=>{
- officialSeats=null;seatEdits={};$('#seat-status').textContent='Separate Seat Draw removed.';
- saveTournamentDetails();refreshPreview();
+ if(!confirm('Remove the Seat Draw from this tournament? Table and seat numbers and any corrections are removed, also those that came with the Day 1 files (the files themselves are not changed). Players, chips and tournament details stay. You can import a Seat Draw again at any time.'))return;
+ officialSeats=null;seatEdits={};seatsOff=true;pendingSeatSheets=[];$('#seat-mapping').hidden=true;$('#seat-mapping').replaceChildren();$('#seat-upload').value='';$('#seat-review').open=false;
+ if(posterType.value!=='chips')posterType.value='chips';
+ invalidate();lastPreview=false;saveTournamentDetails();render();$('#seat-status').textContent='No Seat Draw imported';
 };
 for(const select of [posterType,seatLayout,seatSort,$('#export-format'),$('#show-flags'),$('#background-style')]){
  select.addEventListener('change',()=>{saveTournamentDetails();refreshPreview();});
@@ -450,7 +459,7 @@ function frameHeaderLogo(crop){
 logo.decode().then(()=>{gentingCrop=visibleCrop(logo);frameHeaderLogo(gentingCrop);}).catch(()=>{});
 renderBrand();loadBrand();
 // V51 multi-page export: page switcher, download all pages, share all pages in one go.
-function showPage(i){if(!jpegPages.length)return;pageIndex=Math.max(0,Math.min(jpegPages.length-1,i));jpegArtifact=jpegPages[pageIndex];url=jpegArtifact.url;$('#download').href=url;$('#download').download=$('#viewer-download').download=jpegArtifact.filename;$('#download').textContent=jpegPages.length>1?`DOWNLOAD PAGE ${pageIndex+1}`:'DOWNLOAD JPEG';$('#jpeg').src=jpegArtifact.manualUrl;$('#jpeg').alt=jpegPages.length>1?`Public JPEG preview, page ${pageIndex+1} of ${jpegPages.length}`:'Public JPEG preview';$('#share-jpeg').textContent=jpegPages.length>1?'SAVE & SHARE ALL PAGES':'SAVE & SHARE JPEG';$('#page-label').textContent=`Page ${pageIndex+1} of ${jpegPages.length}`;$('#export-status').textContent=`${readyMessage(publicRows(records()).length,jpegPages.length)} · ${jpegArtifact.size}${jpegPages.length>1?' each':''}`;$('#page-prev').disabled=pageIndex===0;$('#page-next').disabled=pageIndex===jpegPages.length-1;}
+function showPage(i){if(!jpegPages.length)return;pageIndex=Math.max(0,Math.min(jpegPages.length-1,i));jpegArtifact=jpegPages[pageIndex];url=jpegArtifact.url;$('#download').href=url;$('#download').download=$('#viewer-download').download=jpegArtifact.filename;const posterName=Object.entries(posterSets).find(([,pages])=>pages===jpegPages)?.[0]==='seat'?'SEAT DRAW':'FINAL CHIP COUNTS';$('#download').textContent=jpegPages.length>1?`DOWNLOAD ${posterName} · PAGE ${pageIndex+1}`:`DOWNLOAD ${posterName} JPEG`;$('#download-all').textContent=`DOWNLOAD ALL ${posterName} PAGES`;$('#download-all').hidden=jpegPages.length<2;$('#preview-label').textContent=`Showing: ${posterName}${jpegPages.length>1?` · page ${pageIndex+1} of ${jpegPages.length}`:''}`;$('#jpeg').src=jpegArtifact.manualUrl;$('#jpeg').alt=jpegPages.length>1?`Public JPEG preview, page ${pageIndex+1} of ${jpegPages.length}`:'Public JPEG preview';$('#share-jpeg').textContent=jpegPages.length>1?'SAVE & SHARE ALL PAGES':'SAVE & SHARE JPEG';$('#page-label').textContent=`Page ${pageIndex+1} of ${jpegPages.length}`;$('#export-status').textContent=`${readyMessage(publicRows(records()).length,jpegPages.length)} · ${jpegArtifact.size}${jpegPages.length>1?' each':''}`;$('#page-prev').disabled=pageIndex===0;$('#page-next').disabled=pageIndex===jpegPages.length-1;}
 function sharedPages(){const files=jpegPages.map(p=>p.file).filter(Boolean);let canShare=false;try{canShare=files.length===jpegPages.length&&typeof navigator.share==='function'&&typeof navigator.canShare==='function'&&navigator.canShare({files});}catch{canShare=false;}return {files,file:files[0],canShare,current:jpegArtifact};}
 const exportFormat=$('#export-format');try{const saved=localStorage.getItem('genting-export-format-v2');if(!JSON.parse(localStorage.getItem(tournamentKey)||'{}').exportFormat&&saved&&[...exportFormat.options].some(o=>o.value===saved))exportFormat.value=saved;}catch{}
 exportFormat.addEventListener('change',()=>{try{localStorage.setItem('genting-export-format-v2',exportFormat.value);}catch{}});
