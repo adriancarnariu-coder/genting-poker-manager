@@ -6,15 +6,15 @@
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "da9b8b0604893c80ecd098f4579aaa03efcc220d125ec717d5fcc67235c81220",
-      "bytes": 93882,
+      "sha256": "f59d3351f884e4bc0b6a94321137ce15f65958ec346c3743b5648602290a9586",
+      "bytes": 106936,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
     {
       "path": "dist/branding.js",
-      "sha256": "c15b210e387de9b830a9646f21a2b92e80b92ceb58e65d33aa9c84195415af23",
-      "bytes": 8033,
+      "sha256": "1c754a63b5115f2c9a2d9a2b74db9bc08d8562fc08d9b3443b516c5884a8f72a",
+      "bytes": 9799,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "091090d7dc6e9b71ddedea89d9e2e7d05d5c6429094ef401148e884616fdf75e",
-      "bytes": 23127,
+      "sha256": "45124b5ffec162e9de38d062c6890037be0a2fa7315a1d554fa52562afd4c886",
+      "bytes": 26663,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -1882,8 +1882,8 @@
     },
     {
       "path": "dist/model.js",
-      "sha256": "e65c375b7f3d045694cac24dcb84c992d7d45a95a3a9c92bb9b2e1653a3bd30c",
-      "bytes": 73081,
+      "sha256": "18752f868f6b3f28408298ad9a83409791641a88aca6b3f5068682136fc3d2df",
+      "bytes": 76595,
       "localDeploymentAssetSha256": "b25e2eee2c8c6e4ad1ee821cd25087ccdc413b7abcfe2274be9f34a82ab27271",
       "lineEndingsOnly": false
     },
@@ -1901,8 +1901,8 @@
     },
     {
       "path": "dist/session-backup.js",
-      "sha256": "7fb6bfa46a0ef4f544e86cc78cf08deab2351860c8a263e7535002f8873ced1e",
-      "bytes": 7980,
+      "sha256": "2157f5134d6807b1d1757dadfb27a50c31b3e98102972c0bb3c70b50046bf2bb",
+      "bytes": 8006,
       "localDeploymentAssetSha256": "c34ad48563a990579247dbdfc0b9c7c27b1f99ef2314e9f068b71a7068de945a",
       "lineEndingsOnly": false
     },
@@ -1915,9 +1915,16 @@
     },
     {
       "path": "dist/theme.css",
-      "sha256": "57434618fc94ce0647ef8f40d8ab3d478c70fb5f567605aac45efb4f190d0b08",
-      "bytes": 31333,
+      "sha256": "c200ac8e33eec51147dcc6257f7d9e3949005d3ef28a6ae81c8c9c84884d8a12",
+      "bytes": 34063,
       "localDeploymentAssetSha256": "d2fea6e59b69dc826199b286afac3da58c9544e737b5a833e0379f21cfbc9843",
+      "lineEndingsOnly": false
+    },
+    {
+      "path": "dist/tournaments.js",
+      "sha256": "820413f0b7e86cf1af427eabcc1abf8ab8861c25d2827adb4e680f34b470f418",
+      "bytes": 4631,
+      "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
@@ -1953,14 +1960,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "448e8554bcadb74c1c112e229c88f83cd632ac03bb9c3edead7eac81274b74f1",
+      "sha256": "77831fde7916e63f17b9717955e1fa57fdb4ff1cf1f536eb908bd11c3dc9e337",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "0337956c4f50f62ed8779f46c6d84644d7ec501f3d01cd4efc2817d02ae301ee",
+      "sha256": "7b9bcca9246f4415f45875ed01c72f64b06d0b4eda44b89099d06286ae95b991",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false

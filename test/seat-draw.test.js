@@ -105,7 +105,8 @@ test('all poster layouts keep official seats, aligned prize pill and balanced pa
      const page=pages.length>1?{number:index+1,total:pages.length,totalPlayers:count,measureRows:all,sections:first.sections,rows:first.rows,maxRows:sizes[0]}:undefined;
      const drawResult=draw(rows,mode,structure,format,page);
      const {canvas,text,pill}=drawResult,labels=text.map(row=>row.value);
-     assert(labels.includes('SEAT DRAW'));
+     assert(labels.includes('FINAL CHIP COUNTS & SEAT DRAW'));
+     assert(rows.every(row=>labels.includes(String(row.rank))),'every Seat Draw row shows its Day 2 position');
      assert(!labels.includes('RANK'));
      assert.equal(labels.includes('FLIGHT'),structure==='multiple');
      assert(labels.includes('BB'));
