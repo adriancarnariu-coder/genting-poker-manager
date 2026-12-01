@@ -4,7 +4,7 @@ import {displayRows,loadedFlights,readyMessage,uniqueFilename,PRESET_KEY,makePre
 import {mountClockPicker} from './clock-picker.js';
 import {serializeSessionBackup,parseSessionBackup,backupSummary,backupLimit,HISTORY_INDEX_KEY,historyKey,historyMeta,upsertHistory,removeHistory} from './session-backup.js';
 import {createJpegArtifact,retireJpegArtifact,shareJpegArtifact,jpegDataUrl} from './jpeg-actions.js';
-import {readExcelFile,readBytes} from './excel-import.js';
+import {readExcelFile,readBytes,preloadExcelLibrary} from './excel-import.js';
 import {resolveCountry,flagCode,flagUrl,preloadFlags,countryChoices,rememberCountryChoice,UNKNOWN_FLAG_CODE} from './countries.js';
 import {recordStartup,checkForUpdate,applyUpdate} from './updates.js';
 import {visibleCrop,logoKeys,exportFilename,checkLogoFile,displayDate,logoPalette,logoColours,paletteFromHex,baseColour} from './branding.js';
@@ -61,7 +61,7 @@ function render(){queueMicrotask(updateExportChecks);if(typeof historyReady!=='u
  renderDuplicates(groups);
  $('#save-backup').setAttribute('aria-disabled',String(busy||storageMode==='loading'));$('#restore-backup-file').disabled=$('#confirm-backup-restore').disabled=$('#cancel-backup-restore').disabled=$('#undo-backup-restore').disabled=busy||storageMode==='loading';$('#undo-backup-restore').hidden=!backupUndo;
  updateSeatControls(all);
- $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));
+ $('#upload').disabled=$('#replace-upload').disabled=busy||storageMode==='loading';$('#undo').disabled=busy;$('#generate').disabled=busy||!rows.length||invalid.length>0||!$('#policy').checked||groups.some(g=>!duplicateResolved(g));{const both=$('#generate-both');if(both){both.disabled=$('#generate').disabled||posterType.querySelector('option[value=both]').disabled;both.title=posterType.querySelector('option[value=both]').disabled?'Import a valid official Seat Draw first.':'';}}
 }
 function confirmReplace(name,existing){try{return window.confirm(`"${name}" is already loaded (${existing.records.length} records).\n\nOK: replace the loaded file.\nCancel: keep both files.`);}catch{return false;}}
 // Open the review panel only when new unresolved groups appear, so staff can collapse it while filtering.
@@ -260,6 +260,9 @@ function updateSeatControls(all){
  $('#seat-upload').disabled=busy||storageMode==='loading';
  $('#seat-clear').hidden=officialSeats===null;
  $('#seat-review').hidden=!seatReport.imported;
+ {const summary=$('#seat-match-summary');if(summary){const valid=[...seatReport.assignments.values()].filter(v=>v.table&&v.seat),pairs=new Map();for(const v of valid){const k=v.table+'/'+v.seat;pairs.set(k,(pairs.get(k)||0)+1);}
+  const matched=valid.filter(v=>pairs.get(v.table+'/'+v.seat)===1).length;summary.hidden=!seatReport.imported;
+  summary.textContent=seatReport.imported?`${matched} of ${players.length} players matched to a valid table and seat${seatReport.issues.length?` · ${seatReport.issues.length} to fix below (Seat Draw stays off until then; Final Chip Counts still works)`:' · ready'}`:'';summary.classList.toggle('ok',seatReport.ready);}}
  const issues=$('#seat-issues');
  issues.hidden=!seatReport.issues.length;
  issues.replaceChildren(...seatReport.issues.map(message=>el('li',message)));
@@ -312,6 +315,10 @@ function renderSeatEditor(players){
   editor.append(add);
  }
 }
+// Shortcut next to UPLOAD EXCEL FILES: opens the optional Seat Draw panel and its file picker.
+$('#open-seat-import').onclick=()=>{const box=$('#seat-import');box.open=true;box.scrollIntoView({block:'start',behavior:'smooth'});if(!$('#seat-upload').disabled)$('#seat-upload').click();};
+$('#generate-both').onclick=()=>{if($('#generate-both').disabled)return;posterType.value='both';posterType.dispatchEvent(new Event('change',{bubbles:true}));if(!$('#generate').disabled)$('#generate').click();};
+preloadExcelLibrary();
 $('#seat-review').ontoggle=()=>{if($('#seat-review').open&&seatReport)renderSeatEditor(seatPlayers(records()));};
 
 function renderSeatMapping(sheetIndex=0,headerIndex=0){

@@ -6,8 +6,8 @@
   "files": [
     {
       "path": "dist/app.js",
-      "sha256": "f5bb895ec11a0be2d2544d44d75f107b413cc75edfa7ed98cb359d58a3e3436c",
-      "bytes": 90316,
+      "sha256": "cd40d4b54b87e0558e12bec8a31fa3f41966e51c1ea796efb496c2688feedad8",
+      "bytes": 91778,
       "localDeploymentAssetSha256": "af65520447e7de753131dfc7e1283e9be31a7294d4dca6bb8c8a85635a2a68dd",
       "lineEndingsOnly": false
     },
@@ -48,10 +48,10 @@
     },
     {
       "path": "dist/excel-import.js",
-      "sha256": "ef8ee7d6208541d9cd896e32b36a67c6f40bac605ead5a0dc6bc77c6fd0b78bc",
-      "bytes": 3729,
+      "sha256": "4943b68557162957de19b99d13e724d9fc10dcbb478e8f682b33b2fb70eaa902",
+      "bytes": 4696,
       "localDeploymentAssetSha256": "4331c24cd08c69e734276414d64a7f29fdc658163319d06dcc17556f4fe356c3",
-      "lineEndingsOnly": true
+      "lineEndingsOnly": false
     },
     {
       "path": "dist/excel-worker.js",
@@ -1847,8 +1847,8 @@
     },
     {
       "path": "dist/index.html",
-      "sha256": "2e4a3ef98e6f303b6fdb11324fb72d52bcf4c0cbc23efdf55da35b0cddb725cc",
-      "bytes": 22019,
+      "sha256": "25271a400a8a4a1e944e889e389ec802e1b459d4b1cafec072b59cb8293103a3",
+      "bytes": 22502,
       "localDeploymentAssetSha256": "1223a1275d63c14e6cd1ba672f392b0c2e7b403d598204cbf9387077a391b7f6",
       "lineEndingsOnly": false
     },
@@ -1915,8 +1915,8 @@
     },
     {
       "path": "dist/theme.css",
-      "sha256": "59513c8a687ad1206ed19d8ac80c309adbc0fd04b79c63a5a75badbc8b49a194",
-      "bytes": 27032,
+      "sha256": "b9684d7fe4bc91a8c3c756a04a5c050071d4267111e95cc33ba09fa41869f8ba",
+      "bytes": 27702,
       "localDeploymentAssetSha256": "d2fea6e59b69dc826199b286afac3da58c9544e737b5a833e0379f21cfbc9843",
       "lineEndingsOnly": false
     },
@@ -1953,14 +1953,14 @@
     },
     {
       "path": "dist/version.js",
-      "sha256": "64c4b41377fadb8b47b5d37d3f2da4f84a5170ceb4871f25f4d7ca363ab5250a",
+      "sha256": "c4f23899ed3ccb9f22cbdbccb60dfe746a0ac6c11672b4335d03a8fe2a5e3828",
       "bytes": 167,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
     },
     {
       "path": "dist/version.json",
-      "sha256": "7a911943aa6811809708f7388710cb1689754fd15e4aa457257dc9d866d519d6",
+      "sha256": "8f02c8291c71439ea54d864cf73652fd898a18b63c3913c270931e69768712fa",
       "bytes": 85,
       "localDeploymentAssetSha256": null,
       "lineEndingsOnly": false
@@ -2477,6 +2477,18 @@
       "description": "V55 compact UI and visual logo library (tested): eight panels, two symmetric logo cards, library dialog with assign, rename, delete and upload; version stamped 2026.12.01-1647-819ea3d902. model.js unchanged.",
       "files": [
         "dist/app.js",
+        "dist/theme.css",
+        "dist/version.js",
+        "dist/version.json"
+      ]
+    },
+    {
+      "version": "V55 import fix",
+      "description": "V55 import fix and Seat Draw shortcuts: Excel reader preloaded, clear message when the local app server has stopped, Import Seat Draw Excel button, Review Seat Matches summary, Generate Both Posters button.",
+      "files": [
+        "dist/app.js",
+        "dist/excel-import.js",
+        "dist/index.html",
         "dist/theme.css",
         "dist/version.js",
         "dist/version.json"

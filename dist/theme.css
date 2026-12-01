@@ -275,3 +275,10 @@ header .app-head .muted{margin:6px auto 0;max-width:none;font-size:14px}
 .compact-ui .compact-grid{align-items:start}
 .compact-ui .background-grid,.compact-ui .format-grid{grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 @media(max-width:700px){.compact-ui .background-grid,.compact-ui .format-grid{grid-template-columns:1fr}}
+.compact-ui .seat-shortcut{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;align-self:start}
+.compact-ui .seat-shortcut button{min-height:40px}
+.compact-ui .optional-tag{padding:2px 8px;border:1px solid #5f6368;border-radius:999px;font:700 11px Arial,sans-serif;letter-spacing:.5px;color:#bdc1c6;text-transform:uppercase}
+.compact-ui .seat-shortcut .field-note{flex:1 1 100%}
+.seat-match-summary{margin:8px 0;padding:8px 10px;border:1px solid #63323a;border-radius:8px;background:#2a1c1f;color:#f6c6cc;font-size:13px}
+.seat-match-summary.ok{border-color:#1e8e3e;background:#14251a;color:#b7e1c1}
+#generate-both:disabled{opacity:.5;cursor:not-allowed}

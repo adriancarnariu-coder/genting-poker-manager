@@ -29,3 +29,20 @@ test('V55 library code reuses the existing store: assign, rename, delete with co
  assert(app.includes("logoStore('delete',libItemKey(entry.id))")&&app.includes("logoStore('put',LIB_INDEX,libIndex)"),'same IndexedDB library');
  assert(!/indexedDB\.open\('(?!genting-manager-rebuilt)/.test(app),'no second database');
 });
+
+test('V55 import fix: a stopped local server is reported as such; the reader is preloaded at start',async()=>{
+ const {readerError,SERVER_STOPPED,preloadExcelLibrary}=await import('../dist/excel-import.js');
+ assert.equal((await readerError(async()=>{throw TypeError('Failed to fetch');})).message,SERVER_STOPPED,'nothing answers: server stopped');
+ assert.equal((await readerError(async()=>({ok:false,status:404}))).message,SERVER_STOPPED,'no app at this address');
+ assert.match((await readerError(async()=>({ok:true}))).message,/Excel reader could not load/,'server answers: other loading problem');
+ assert.match(SERVER_STOPPED,/Start V55 TEST\.bat/);
+ assert.equal(typeof preloadExcelLibrary,'function');assert(app.includes('preloadExcelLibrary();'),'preload called when the app starts');
+});
+
+test('V55 Seat Draw shortcuts: Import Seat Draw Excel next to the upload, Review Seat Matches, Generate Both Posters',()=>{
+ assert(/id="upload-button"[\s\S]{0,400}id="open-seat-import"[^>]*>IMPORT SEAT DRAW EXCEL<\/button><span class="optional-tag">Optional<\/span>/.test(html),'button next to UPLOAD EXCEL FILES, marked Optional');
+ assert(html.includes('<summary>Review Seat Matches</summary>')&&ids.includes('seat-match-summary'));
+ assert(/id="generate"[^>]*>GENERATE LEADERBOARD<\/button><button id="generate-both"[^>]*disabled[^>]*>GENERATE BOTH POSTERS<\/button>/.test(html),'Generate Both Posters in the export actions, off by default');
+ assert(app.includes("posterType.value='both'"),'reuses the Generate Both poster option');
+ for(const id of ['seat-upload','seat-mapping','seat-editor','seat-layout','seat-sort'])assert(ids.includes(id),id);
+});

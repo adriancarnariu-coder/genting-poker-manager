@@ -1,0 +1,9 @@
+VERSIUNE DE TEST V55 - doar pe acest calculator.
+
+Pornire: dublu-click pe "Start V55 TEST.bat". Se deschide la http://127.0.0.1:3005
+IMPORTANT: lasa deschisa fereastra neagra cat timp folosesti aplicatia.
+Daca o inchizi, pagina ramane deschisa in browser, dar importul Excel nu mai merge
+("The app is not running at this address any more"). Porneste din nou Start V55 TEST.bat si reincarca pagina.
+
+Logourile si istoricul raman salvate in browser la adresa 127.0.0.1:3005.
+Foloseste fisiere de test; nu e publicat pe Netlify.
