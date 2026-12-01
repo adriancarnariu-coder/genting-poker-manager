@@ -44,10 +44,9 @@ test('export file names include tournament, date, content and size',()=>{
  assert.equal(artifact.file.name,'BPS_London_2026-11-24_Day2_Leaderboard_1x1.jpg');assert.equal(artifact.filename,artifact.file.name);
 });
 
-test('logo files: PNG, JPEG and WebP accepted; other or oversized files rejected before reading',()=>{
- for(const file of [{name:'a.png',type:'image/png',size:5},{name:'a.JPG',type:'',size:5},{name:'a.webp',type:'image/webp',size:5}])assert.doesNotThrow(()=>checkLogoFile(file));
- assert.throws(()=>checkLogoFile({name:'a.svg',type:'image/svg+xml',size:5}),/PNG, JPEG or WebP/);
- assert.throws(()=>checkLogoFile({name:'a.pdf',type:'application/pdf',size:5}),/PNG, JPEG or WebP/);
+test('logo files: PNG, JPEG, WebP and SVG accepted; other or oversized files rejected before reading',()=>{
+ for(const file of [{name:'a.png',type:'image/png',size:5},{name:'a.JPG',type:'',size:5},{name:'a.webp',type:'image/webp',size:5},{name:'a.svg',type:'image/svg+xml',size:5}])assert.doesNotThrow(()=>checkLogoFile(file));
+ assert.throws(()=>checkLogoFile({name:'a.pdf',type:'application/pdf',size:5}),/PNG, JPEG, WebP or SVG/);
  assert.throws(()=>checkLogoFile({name:'a.png',type:'image/png',size:0}),/empty/);
  assert.throws(()=>checkLogoFile({name:'a.png',type:'image/png',size:11*1024*1024}),/10 MB/);
 });

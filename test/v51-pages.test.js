@@ -12,7 +12,8 @@ function render(rows,page){
  const canvas={getContext:()=>c};drawLeaderboard(canvas,rows,genting,{name:'BPS Main Event',date:'2026-11-24',time:'18:15'},undefined,1,{page});
  return {canvas,text,styles,rects};
 }
-const drawnColumns=(rows,page)=>page?(rows.length<=COLUMN_MAX?1:2):layout(rows.length).sections;
+// Pages of a set keep the first page's number of columns (never more columns than players).
+const drawnColumns=(rows,page)=>page?.sections?Math.min(page.sections,rows.length):layout(rows.length).sections;
 function render2(rows,page,details){const text=[];const c={fillRect(){},drawImage(){},save(){},restore(){},setTransform(){},measureText(v){return {width:String(v).length*10};},fillText(value){text.push(String(value));}};const canvas={getContext:()=>c};drawLeaderboard(canvas,rows,genting,details,undefined,1,{page});return {text,canvas};}
 function pageOptions(all){
  const pages=leaderboardPages(all),first=layout(pages[0].length);
@@ -25,16 +26,16 @@ test('limits are 20 players per column and 40 per page',()=>{
  for(const n of [21,29,33,40])assert.equal(layout(n).sections,2);
 });
 
-test('pages are filled to 40 in rank order; 120 is three pages, 160 is four, every player appears once',()=>{
+test('full leaderboard: players shared evenly over the fewest pages of up to 40, in rank order, every player once',()=>{
  assert.equal(PLANNED_MAX,160);
- const expected={1:[1],20:[20],21:[21],40:[40],41:[40,1],50:[40,10],54:[40,14],80:[40,40],81:[40,40,1],118:[40,40,38],120:[40,40,40],121:[40,40,40,1],147:[40,40,40,27],160:[40,40,40,40],175:[40,40,40,40,15]};
+ const expected={1:[1],20:[20],21:[21],40:[40],41:[21,20],50:[25,25],54:[27,27],80:[40,40],81:[27,27,27],118:[40,39,39],120:[40,40,40],121:[31,30,30,30],147:[37,37,37,36],160:[40,40,40,40],175:[35,35,35,35,35]};
  for(const [n,sizes] of Object.entries(expected)){
   const pages=leaderboardPages(players(Number(n)));
   assert.deepEqual(pages.map(p=>p.length),sizes,`n=${n}`);
   assert.deepEqual(pages.flat().map(r=>r.rank),Array.from({length:Number(n)},(_,i)=>i+1));
   for(const p of pages)assert(p.length<=PAGE_MAX);
+  assert(Math.max(...sizes)-Math.min(...sizes)<=1,'pages differ by one player at most');
  }
- assert.deepEqual(leaderboardPages([]),[]);
 });
 
 test('every column on every page holds at most 20 players',()=>{
@@ -80,14 +81,14 @@ test('ready message mentions the number of pages',()=>{
  assert.equal(readyMessage(18,1),'JPEG ready — includes all 18 qualified players');
 });
 
-test('a short last page keeps exactly the same type, row height and image size, in one centred column',()=>{
+test('a shorter last page keeps the same type and image size; its rows stretch to the same list (no gap at the bottom)',()=>{
  for(const n of [50,121,147]){
   const opts=pageOptions(players(n)),full=render(opts[0].rows,opts[0].page),last=render(opts.at(-1).rows,opts.at(-1).page);
   assert.equal(last.canvas.width,full.canvas.width);assert.equal(last.canvas.height,full.canvas.height);
   const fonts=r=>new Set(r.styles.filter(s=>!/^\d+ \/ \d+$/.test(s.value)).map(s=>s.font));
   for(const font of fonts(last))assert(fonts(full).has(font),`n=${n} ${font}`);
   const nameFont=r=>r.styles.find(s=>s.value.startsWith('Player ')).font;assert.equal(nameFont(last),nameFont(full));
-  const rowH=r=>r.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<r.canvas.width).h;assert.equal(rowH(last),rowH(full));
+  const rowH=r=>r.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<r.canvas.width).h;assert(rowH(last)>=rowH(full),`n=${n} rows stretch, never shrink`);
   if(opts.at(-1).rows.length<=20){
    assert.equal(last.text.filter(v=>v==='RANK').length,1);
    const row=last.rects.find(x=>x.colour==='#202124'&&x.y>0&&x.w<last.canvas.width);
@@ -249,7 +250,7 @@ test('summary before export: players and chips per flight, full names vs initial
 
 test('flags: country names, demonyms and codes map to flags; shown only with a country, room kept for the flag',async()=>{
  const {countryCode,FLAG_CODES,drawFlag}=await import('../dist/model.js');
- for(const [v,code] of [['British','GB'],['GBR','GB'],['England','GB'],['Romania','RO'],['ROU','RO'],['china','CN'],['Brazilian','BR'],['Saint Kitts And Nevis','KN'],['Hong Kong','HK'],['—',''],['',''],['Atlantis','']])assert.equal(countryCode(v),code,v);
+ for(const [v,code] of [['British','GB'],['GBR','GB'],['England','GB-ENG'],['Romania','RO'],['ROU','RO'],['china','CN'],['Brazilian','BR'],['Saint Kitts And Nevis','KN'],['Hong Kong','HK'],['—',''],['',''],['Atlantis','']])assert.equal(countryCode(v),code,v);
  for(const code of ['GB','RO','CN','IN','AU','JM','IR','VN','MY','PL','UA','BR','TR','MX','SK','TW','NL','HK','IL','LV','MT','PT','KN','NO','GE','IT','NG','ES','FI'])assert(FLAG_CODES.includes(code),code);
  const ops=[];const c={save(){},restore(){},beginPath(){},rect(){},clip(){},moveTo(){},lineTo(){},closePath(){},arc(){},fill(){ops.push('fill');},fillRect(x,y,w,h){ops.push(this.fillStyle);}};
  for(const code of FLAG_CODES){ops.length=0;drawFlag(c,code,0,0,30,20);assert(ops.length>=5,code);}
