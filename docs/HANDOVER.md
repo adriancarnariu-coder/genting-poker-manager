@@ -127,6 +127,37 @@ Remove -> refresh (still removed, 29 players kept) -> Final Chip Counts exported
 kept. Layout at 1366, 390 and 360 px: no horizontal scroll, one Seat Draw import button, equal import cards.
 `npm test`: 176 tests, 170 pass, 6 skipped, 0 fail.
 
+## Operations: My Tournaments page (1 Dec 2026, branch `claude/project-thread-w35vly`)
+
+First step of Genting Poker Operations, built on top of V55 (branched from `claude/v53-nov30-local`).
+
+- Two pages with tabs: **My Tournaments** (home, `#tournaments`) and **Day 2 Leaderboard** (`#day2`, the full V55
+  screen unchanged). App title is now "Genting Poker Operations".
+- New tournament form: name, date, start time, buy-in (new field, saved as `buyIn` in the session backup), guarantee,
+  flights (1 = single flight, 2-8 = multiple). Logos and poster settings are carried from the current workspace;
+  players, prizes, completed flights and the Seat Draw are not.
+- Each tournament is an entry in the existing tournament history (IndexedDB `history:*`), so old saved tournaments
+  appear in the list too. The open tournament is "active" (`localStorage` `genting-active-tournament-v1`): the Day 2
+  workspace saves back into it automatically (every 1.5 s when something changed, on leaving the page and on
+  switching tournaments). Renaming keeps the same entry (saved by id, not by name + date).
+- List: "Upcoming & in progress" (soonest first) and "Completed" (newest first, staff mark it with MARK COMPLETED).
+  Badges: status, qualified players and files, Seat Draw imported / not yet, open on Day 2 page. OPEN / REOPEN,
+  DELETE (asks twice).
+- Day 2 work that is not linked to a tournament (V55 users) shows a SAVE AS A TOURNAMENT card; opening another
+  tournament over it asks first. Restoring a backup file or UNDO RESTORE unlinks the Day 2 page from the tournament
+  so it is never overwritten. Section 8 SAVE CURRENT TOURNAMENT saves the active tournament.
+- Fix: a reopened tournament with a saved Seat Draw now says so in section 5 (it used to say "No Seat Draw imported"
+  after a reload even though the seats were there).
+- Logic in `dist/tournaments.js`, tests in `test/tournaments.test.js`.
+
+**Tests:** `npm test`: 183 tests, 177 pass, 6 skipped, 0 fail. `verify-build`: 283 assets. Headless Chromium, 12
+invented players: create two tournaments (and the empty form shows errors) -> open the first, details filled in ->
+import Day 1 -> Final Chip Counts JPEG -> back, list shows 12 qualified / Seat Draw not yet -> open the second (empty,
+3 flights) -> mark the first completed -> reload -> reopen -> import Seat Draw later -> Seat Draw JPEG -> reload,
+open the other and come back: players and Seat Draw still there. Unlinked V55 work saved as a tournament. 390 px: no
+horizontal scroll. No page errors.
+**UNTESTED:** real phones, Edge on Windows, very large tournaments (150+ players) for the autosave timing.
+
 ## How to start V55 locally (Windows)
 1. Open `Desktop\Genting Poker Manager V55 TEST` and double-click `Start V55 TEST.bat`.
 2. Keep the black window open; the browser opens http://127.0.0.1:3005.

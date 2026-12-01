@@ -1,6 +1,27 @@
-<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Day 2 Leaderboard</title><link rel="stylesheet" href="style.css?v=47"><link rel="stylesheet" href="clock-picker.css?v=47"><link rel="stylesheet" href="theme.css?v=55-compact"></head><body><main class="compact-ui">
-<header><div class="app-head"><h1 class="app-title">Day 2 Leaderboard</h1><p class="muted">Upload the files, check the players, export the image.</p><div class="update-bar" role="group" aria-label="App updates"><span id="app-version" class="field-note">Version —</span><button id="check-updates" type="button">CHECK FOR UPDATES</button><button id="update-now" type="button" class="primary" hidden>UPDATE NOW</button><span id="update-status" class="field-note" aria-live="polite"></span></div></div></header>
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Genting Poker Operations</title><link rel="stylesheet" href="style.css?v=47"><link rel="stylesheet" href="clock-picker.css?v=47"><link rel="stylesheet" href="theme.css?v=55-compact"></head><body><main class="compact-ui">
+<header><div class="app-head"><h1 class="app-title">Genting Poker Operations</h1><p class="muted" id="page-subtitle">Upload the files, check the players, export the image.</p><div class="update-bar" role="group" aria-label="App updates"><span id="app-version" class="field-note">Version —</span><button id="check-updates" type="button">CHECK FOR UPDATES</button><button id="update-now" type="button" class="primary" hidden>UPDATE NOW</button><span id="update-status" class="field-note" aria-live="polite"></span></div></div></header>
 
+<nav class="page-nav" aria-label="Pages"><a id="nav-tournaments" class="nav-tab" href="#tournaments">MY TOURNAMENTS</a><a id="nav-day2" class="nav-tab" href="#day2">DAY 2 LEADERBOARD</a></nav>
+
+<div id="page-tournaments" class="app-page" aria-labelledby="tournaments-title" hidden>
+<div class="page-panel" id="tournaments-new"><h2 id="tournaments-title">My Tournaments</h2><p class="muted">Create a tournament once; its name, date, start time, buy-in, guarantee and flights are reused on every poster. Saved in this browser only.</p>
+<details id="tournament-create-box" class="create-box"><summary>NEW TOURNAMENT</summary><form id="tournament-form" class="tournament-fields compact-grid" novalidate>
+<label for="tf-name" class="span-2">Tournament name<input id="tf-name" type="text" maxlength="80" placeholder="e.g. BPS Main Event" autocomplete="off" required></label>
+<label for="tf-date">Date<input id="tf-date" type="date" lang="en-GB" required></label>
+<label for="tf-time">Start time<input id="tf-time" type="text" inputmode="numeric" maxlength="5" placeholder="19:00" autocomplete="off" required></label>
+<label for="tf-buyin">Buy-in £<input id="tf-buyin" type="text" inputmode="decimal" placeholder="e.g. 120" autocomplete="off"></label>
+<label for="tf-gtd">Guarantee (GTD) £<input id="tf-gtd" type="text" inputmode="decimal" placeholder="e.g. 25000" autocomplete="off"></label>
+<label for="tf-flights">Flights<select id="tf-flights"><option value="1">1 (single flight)</option><option value="2">2 (1A–1B)</option><option value="3">3 (1A–1C)</option><option value="4">4 (1A–1D)</option><option value="5">5 (1A–1E)</option><option value="6">6 (1A–1F)</option><option value="7">7 (1A–1G)</option><option value="8">8 (1A–1H)</option></select></label>
+<div class="actions span-all"><button id="tf-save" class="primary" type="submit">CREATE TOURNAMENT</button><button id="tf-cancel" type="button">CANCEL</button></div>
+<ul id="tf-errors" class="form-errors span-all" role="alert" hidden></ul></form></details>
+<div id="unlinked-work" class="unlinked-work" hidden><p id="unlinked-text"></p><button id="save-unlinked" type="button">SAVE AS A TOURNAMENT</button></div>
+<p id="tournaments-status" role="status" aria-live="polite"></p></div>
+<div class="page-panel"><h2>Upcoming &amp; in progress</h2><p id="tournaments-open-empty" class="muted">No tournaments yet. Press NEW TOURNAMENT to add one.</p><ul id="tournaments-open" class="tournament-list"></ul></div>
+<div class="page-panel"><h2>Completed</h2><p id="tournaments-done-empty" class="muted">Completed tournaments appear here. You can reopen them at any time.</p><ul id="tournaments-done" class="tournament-list"></ul></div>
+</div>
+
+<div id="page-day2" class="app-page">
+<div id="active-tournament-bar" class="active-bar" hidden><a href="#tournaments" class="back-link">‹ MY TOURNAMENTS</a><span id="active-tournament-name"></span><span id="active-tournament-save" class="field-note" aria-live="polite"></span></div>
 <section class="panel" id="panel-tournament" aria-labelledby="panel-tournament-title"><h2 id="panel-tournament-title">1. Tournament information</h2>
 <div class="tournament-fields compact-grid" aria-label="Tournament details">
 <div class="preset-row"><label for="preset-select">Series preset<select id="preset-select"></select></label><button id="preset-save" type="button">SAVE AS PRESET</button><button id="preset-delete" type="button" disabled>DELETE</button><span id="preset-status" class="field-note" aria-live="polite"></span></div>
@@ -80,4 +101,5 @@
 <label for="day2-start">Day 2 starts<input id="day2-start" type="text" maxlength="40" placeholder="e.g. Sat 29 Nov · 12:00" autocomplete="off"></label>
 </div></details>
 </div></section>
+</div>
 <footer>Designed by Adrian</footer><dialog id="jpeg-viewer" aria-labelledby="jpeg-viewer-title"><div class="viewer-heading"><h2 id="jpeg-viewer-title">Save JPEG</h2><button id="close-jpeg-viewer" type="button">BACK TO LEADERBOARD</button></div><p>Touch and hold the image below, then choose Save image or Download image. On a PC, right-click the image and choose Save image as.</p><p class="muted">If no save menu appears, this browser may not support image saving. <a id="viewer-chrome" href="index.html" target="_blank" rel="noopener">Open the app in Chrome</a>, import or restore your session there, and generate the JPEG again.</p><div class="actions viewer-save-actions"><button id="save-jpeg-as" class="primary" type="button" disabled>SAVE JPEG AS…</button><a id="viewer-download" download="genting-leaderboard.jpg" hidden>DOWNLOAD JPEG</a><button id="viewer-share" type="button" disabled>SAVE &amp; SHARE JPEG</button></div><p id="save-as-help" class="muted" hidden>Folder selection is not available in this browser. Use Download or Save &amp; Share.</p><p id="jpeg-viewer-status" role="status"></p><div class="viewer-image-wrap"><img id="jpeg-viewer-image" alt="Generated public leaderboard JPEG — touch and hold to save" draggable="true"></div></dialog></main><script type="module" src="app.js"></script></body></html>

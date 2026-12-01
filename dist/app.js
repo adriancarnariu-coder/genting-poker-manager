@@ -3,6 +3,7 @@ import {supportsSaveAs,saveJpegAs} from './jpeg-save-as.js';
 import {displayRows,loadedFlights,readyMessage,uniqueFilename,PRESET_KEY,makePreset,parsePresets,upsertPreset,removePreset} from './view-mode.js';
 import {mountClockPicker} from './clock-picker.js';
 import {serializeSessionBackup,parseSessionBackup,backupSummary,backupLimit,HISTORY_INDEX_KEY,historyKey,historyMeta,upsertHistory,removeHistory} from './session-backup.js';
+import {ACTIVE_TOURNAMENT_KEY,readTournamentForm,newTournament,tournamentMeta,tournamentStatus,STATUS_LABEL,putTournament,groupTournaments,formatMoney} from './tournaments.js';
 import {createJpegArtifact,retireJpegArtifact,shareJpegArtifact,jpegDataUrl} from './jpeg-actions.js';
 import {readExcelFile,readBytes,preloadExcelLibrary} from './excel-import.js';
 import {resolveCountry,flagCode,flagUrl,preloadFlags,countryChoices,rememberCountryChoice,UNKNOWN_FLAG_CODE} from './countries.js';
@@ -265,6 +266,8 @@ function updateSeatControls(all){
  $('#seat-clear').hidden=!(officialSeats!==null||pendingSeatSheets.length||combinedSeats);
  if(!busy&&officialSeats===null&&!pendingSeatSheets.length&&!seatReport.imported&&!/Reading|could|not|exceeds|Choose|No seat|cannot|empty|invalid/i.test($('#seat-status').textContent))$('#seat-status').textContent='No Seat Draw imported';
  if(combinedSeats&&/No Seat Draw imported/.test($('#seat-status').textContent))$('#seat-status').textContent='Table and seat taken from the Day 1 files.';
+ // Operations: a tournament reopened with its saved Seat Draw says so (the text was only set at import).
+ if(!seatsOff&&officialSeats!==null&&!pendingSeatSheets.length&&/No Seat Draw imported/.test($('#seat-status').textContent))$('#seat-status').textContent=`Official Seat Draw saved with this tournament (${officialSeats.length} seat assignments).`;
  $('#seat-review').hidden=!seatReport.imported;
  {const summary=$('#seat-match-summary');if(summary){const valid=[...seatReport.assignments.values()].filter(v=>v.table&&v.seat),pairs=new Map();for(const v of valid){const k=v.table+'/'+v.seat;pairs.set(k,(pairs.get(k)||0)+1);}
   const matched=valid.filter(v=>pairs.get(v.table+'/'+v.seat)===1).length;summary.hidden=!seatReport.imported;
@@ -539,6 +542,127 @@ async function deleteHistory(entry){
  try{const next=removeHistory(historyIndex,entry.id);await historyStore('put',HISTORY_INDEX_KEY,next);await historyStore('delete',historyKey(entry.id));historyIndex=next;renderHistory();historyStatus('Removed “'+(entry.name||'Untitled tournament')+'” from the tournament history.');}catch(error){historyStatus(error.message);}
 }
 var historyReady=true;loadHistory();
+// ---------- Operations: My Tournaments and page navigation.
+// Each tournament is an entry in the tournament history above. The tournament that is open on the Day 2 page is
+// "active": its workspace is saved back to its entry automatically, so staff can leave and reopen it later
+// (for example to add the official Seat Draw when it arrives).
+let activeId=null,activeSig='',opsSaving=false,opsOpening=false,openArmed=null,tDeleteArmed=null,tDeleteTimer=null;
+try{activeId=localStorage.getItem(ACTIVE_TOURNAMENT_KEY)||null;}catch{}
+const tStatus=message=>{$('#tournaments-status').textContent=message;};
+const activeEntry=()=>historyIndex.find(entry=>entry.id===activeId)||null;
+const workspaceSig=()=>state.revision+'|'+JSON.stringify(currentTournament());
+function setActive(id){activeId=id;try{if(id)localStorage.setItem(ACTIVE_TOURNAMENT_KEY,id);else localStorage.removeItem(ACTIVE_TOURNAMENT_KEY);}catch{}activeSig=id?workspaceSig():'';renderTournaments();}
+async function writeTournament(id,backupValue,previous){
+ const backup=parseSessionBackup(backupValue),meta=tournamentMeta(backup,{id,previous});
+ await historyStore('put',historyKey(id),backupValue);
+ const index=putTournament(historyIndex,meta);await historyStore('put',HISTORY_INDEX_KEY,index);
+ historyIndex=index;renderHistory();renderTournaments();return meta;
+}
+// Saves the Day 2 workspace into the active tournament. Quiet unless something changed.
+async function saveActive({force=false}={}){
+ const entry=activeEntry();if(!entry||opsSaving||busy||storageMode==='loading')return false;
+ const sig=workspaceSig();if(!force&&sig===activeSig)return false;
+ opsSaving=true;
+ try{
+  await writeTournament(entry.id,serializeSessionBackup(state.files,{...currentTournament(),buyIn:entry.buyIn||''}),entry);
+  activeSig=sig;$('#active-tournament-save').textContent='Saved '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});return true;
+ }catch(error){$('#active-tournament-save').textContent='Not saved: '+error.message;return false;}
+ finally{opsSaving=false;}
+}
+setInterval(()=>{if(activeId&&!opsOpening)saveActive();},1500);
+addEventListener('pagehide',()=>{if(activeId)saveActive();});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&activeId)saveActive();});
+
+function badge(text,kind){const b=el('span',text);b.className='badge'+(kind?' '+kind:'');return b;}
+function tournamentItem(entry){
+ const li=document.createElement('li'),info=document.createElement('div'),title=el('strong',entry.name||'Untitled tournament'),badges=document.createElement('div'),status=tournamentStatus(entry);
+ const details=[displayDate(entry.date),entry.time,entry.buyIn?'Buy-in '+formatMoney(entry.buyIn):'',entry.gtd?formatMoney(entry.gtd)+' GTD':'',entry.flights?(entry.flights==='1'?'1 flight':entry.flights+' flights'):''].filter(Boolean).join(' · ');
+ badges.className='badges';badges.append(badge(STATUS_LABEL[status],status==='completed'?'ok':''));
+ if(entry.files>0)badges.append(badge(entry.qualified+' qualified · '+entry.files+(entry.files===1?' file':' files')),badge(entry.seatDraw?'Seat Draw imported':'Seat Draw not yet',entry.seatDraw?'ok':'wait'));
+ if(entry.id===activeId){badges.append(badge('Open on Day 2 page','ok'));li.classList.add('active');}
+ info.append(title,el('small',details),badges);
+ const open=document.createElement('button'),done=document.createElement('button'),remove=document.createElement('button');
+ open.type=done.type=remove.type='button';
+ open.className='primary';open.textContent=openArmed===entry.id?'REPLACE UNSAVED WORK':status==='completed'?'REOPEN':'OPEN';
+ done.textContent=status==='completed'?'MOVE BACK TO IN PROGRESS':'MARK COMPLETED';
+ remove.textContent=tDeleteArmed===entry.id?'CONFIRM DELETE':'DELETE';if(tDeleteArmed===entry.id)remove.classList.add('danger');
+ open.disabled=done.disabled=remove.disabled=busy||opsOpening;
+ open.onclick=()=>openTournament(entry);done.onclick=()=>toggleCompleted(entry);remove.onclick=()=>deleteTournament(entry);
+ li.append(info,open,done,remove);return li;
+}
+function renderTournaments(){
+ const {open,completed}=groupTournaments(historyIndex);
+ $('#tournaments-open').replaceChildren(...open.map(tournamentItem));$('#tournaments-done').replaceChildren(...completed.map(tournamentItem));
+ $('#tournaments-open-empty').hidden=open.length>0;$('#tournaments-done-empty').hidden=completed.length>0;
+ const entry=activeEntry(),unlinked=!entry&&state.files.length>0;
+ $('#unlinked-work').hidden=!unlinked;
+ if(unlinked){const t=currentTournament();$('#unlinked-text').textContent=`The Day 2 page has work that is not in My Tournaments yet: ${t.name||'Untitled tournament'}${t.date?' · '+displayDate(t.date):''} · ${state.files.length} ${state.files.length===1?'file':'files'}. Save it so you can reopen it later.`;}
+ $('#active-tournament-bar').hidden=!entry;
+ if(entry)$('#active-tournament-name').textContent=(entry.name||'Untitled tournament')+(entry.date?' · '+displayDate(entry.date):'')+(entry.time?' · '+entry.time:'')+(entry.buyIn?' · Buy-in '+formatMoney(entry.buyIn):'');
+ $('#nav-day2').textContent=entry?'DAY 2 · '+(entry.name||'Untitled tournament').toUpperCase():'DAY 2 LEADERBOARD';
+}
+async function openTournament(entry){
+ if(busy||opsOpening)return;
+ if(entry.id===activeId){location.hash='#day2';return;}
+ if(!activeEntry()&&state.files.length&&openArmed!==entry.id){openArmed=entry.id;renderTournaments();tStatus('The Day 2 page has work that is not saved as a tournament. Press REPLACE UNSAVED WORK to open “'+(entry.name||'Untitled tournament')+'” anyway, or press SAVE AS A TOURNAMENT first.');return;}
+ openArmed=null;opsOpening=true;renderTournaments();
+ try{
+  await saveActive();
+  const value=await historyStore('get',historyKey(entry.id));if(typeof value!=='string')throw Error('This tournament could not be found in this browser. It may have been removed in another tab.');
+  pendingBackup=parseSessionBackup(value);
+  await $('#confirm-backup-restore').onclick();
+  if(pendingBackup)throw Error($('#backup-status').textContent||'The tournament could not be opened.');
+  setActive(entry.id);tStatus('');location.hash='#day2';
+  $('#backup-status').textContent='';
+ }catch(error){pendingBackup=null;tStatus(error.message);}
+ finally{opsOpening=false;renderTournaments();}
+}
+async function toggleCompleted(entry){
+ if(busy)return;
+ try{if(entry.id===activeId)await saveActive();const current=historyIndex.find(item=>item.id===entry.id)||entry,next={...current,completed:current.completed!==true};const index=putTournament(historyIndex,next);await historyStore('put',HISTORY_INDEX_KEY,index);historyIndex=index;renderHistory();renderTournaments();tStatus((next.completed?'Moved “':'Moved back “')+(entry.name||'Untitled tournament')+(next.completed?'” to Completed. You can reopen it at any time.':'” to Upcoming & in progress.'));}catch(error){tStatus(error.message);}
+}
+async function deleteTournament(entry){
+ if(busy)return;
+ if(tDeleteArmed!==entry.id){tDeleteArmed=entry.id;clearTimeout(tDeleteTimer);tDeleteTimer=setTimeout(()=>{tDeleteArmed=null;renderTournaments();},6000);renderTournaments();tStatus('Press CONFIRM DELETE to remove “'+(entry.name||'Untitled tournament')+'” and its saved results from this browser. This cannot be undone.');return;}
+ clearTimeout(tDeleteTimer);tDeleteArmed=null;
+ try{const next=removeHistory(historyIndex,entry.id);await historyStore('put',HISTORY_INDEX_KEY,next);await historyStore('delete',historyKey(entry.id));historyIndex=next;if(entry.id===activeId)setActive(null);renderHistory();renderTournaments();tStatus('Removed “'+(entry.name||'Untitled tournament')+'”.'+(entry.id===activeId?' Its files are still on the Day 2 page until you open another tournament.':''));}catch(error){tStatus(error.message);}
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+$('#tournament-form').onsubmit=async event=>{
+ event.preventDefault();if(busy)return;
+ const {errors,value}=readTournamentForm({name:$('#tf-name').value,date:$('#tf-date').value,time:$('#tf-time').value,buyIn:$('#tf-buyin').value,gtd:$('#tf-gtd').value,flights:$('#tf-flights').value});
+ $('#tf-errors').replaceChildren(...errors.map(message=>el('li',message)));$('#tf-errors').hidden=!errors.length;if(errors.length)return;
+ try{
+  await writeTournament(newId(),serializeSessionBackup([],newTournament(value,currentTournament())),{});
+  $('#tournament-form').reset();$('#tournament-create-box').open=false;
+  tStatus('Created “'+value.name+'”. Press OPEN when you are ready to import the Day 1 results.');
+ }catch(error){tStatus(error.message);}
+};
+$('#tf-cancel').onclick=()=>{$('#tournament-form').reset();$('#tf-errors').hidden=true;$('#tournament-create-box').open=false;};
+$('#save-unlinked').onclick=async()=>{
+ if(busy||activeEntry()||!state.files.length)return;
+ try{const id=newId();await writeTournament(id,serializeSessionBackup(state.files,currentTournament()),{});setActive(id);openArmed=null;tStatus('Saved as a tournament. It is now open on the Day 2 page and saves automatically.');}catch(error){tStatus(error.message);}
+};
+// Keep the older History panel (section 8) in step with the active tournament.
+{
+ const saveHistory=$('#save-history').onclick,confirmOpen=$('#confirm-history-open').onclick,confirmRestore=$('#confirm-backup-restore').onclick,undoRestore=$('#undo-backup-restore').onclick;
+ $('#save-history').onclick=async()=>{if(activeEntry()){historyStatus(await saveActive({force:true})?'Saved “'+(activeEntry()?.name||'Untitled tournament')+'”.':$('#active-tournament-save').textContent);return;}return saveHistory();};
+ $('#confirm-history-open').onclick=async()=>{const entry=historyPending?.entry;if(!entry)return confirmOpen();opsOpening=true;try{await saveActive();await confirmOpen();if(!pendingBackup)setActive(entry.id);}finally{opsOpening=false;}};
+ // A backup file or an undo is not one of the saved tournaments: the Day 2 page is no longer linked to one.
+ $('#confirm-backup-restore').onclick=async()=>{if(opsOpening)return confirmRestore();if(!pendingBackup)return;await saveActive();await confirmRestore();if(!pendingBackup)setActive(null);};
+ $('#undo-backup-restore').onclick=async()=>{await undoRestore();setActive(null);};
+}
+// Pages: #tournaments (home) and #day2.
+function showAppPage(){
+ const day2=location.hash==='#day2';
+ $('#page-tournaments').hidden=day2;$('#page-day2').hidden=!day2;
+ $('#nav-tournaments').toggleAttribute('aria-current',!day2);$('#nav-day2').toggleAttribute('aria-current',day2);
+ if(day2)$('#nav-day2').setAttribute('aria-current','page');else $('#nav-tournaments').setAttribute('aria-current','page');
+ $('#page-subtitle').textContent=day2?'Upload the files, check the players, export the image.':'Create, open and revisit your tournaments.';
+ if(!day2){saveActive();renderTournaments();}
+}
+addEventListener('hashchange',showAppPage);
+(async()=>{try{const index=await historyStore('get',HISTORY_INDEX_KEY);if(Array.isArray(index))historyIndex=index;}catch{}if(activeId&&!activeEntry())setActive(null);activeSig=activeId?workspaceSig():'';renderHistory();renderTournaments();showAppPage();})();
 // ---------- V51 series presets.
 let presets=[];try{presets=parsePresets(localStorage.getItem(PRESET_KEY));}catch{presets=[];}
 const presetSelect=$('#preset-select'),presetStatus=message=>{$('#preset-status').textContent=message;};

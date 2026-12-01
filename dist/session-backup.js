@@ -58,7 +58,7 @@ export function parseSessionBackup(value){
  const extras=Object.fromEntries(BACKUP_EXTRA_FIELDS.filter(field=>typeof details[field]==='string').map(field=>[field,details[field]]));
  return {files:data.files,tournament:{name:details.name,date:details.date,time:formatTournamentTime(details.time),...extras,...v54},createdAt:typeof data.createdAt==='string'?data.createdAt:''};
 }
-export const BACKUP_EXTRA_FIELDS=['paid','flights','bb','prizePool','gtd','firstPrize','minCash','day2Start','structure','prizePoolStatus','day','flightName','design'];
+export const BACKUP_EXTRA_FIELDS=['paid','flights','bb','prizePool','gtd','firstPrize','minCash','day2Start','structure','prizePoolStatus','day','flightName','design','buyIn'];
 export function serializeSessionBackup(files,tournament){
  const value=JSON.stringify({application:'genting-poker-manager',version:1,createdAt:new Date().toISOString(),tournament,files});
  parseSessionBackup(value);return value;
@@ -70,5 +70,5 @@ export const HISTORY_INDEX_KEY='history:index',HISTORY_LIMIT=50;
 export const historyKey=id=>'history:'+id;
 export function historyMeta(backup,{id,savedAt=new Date().toISOString()}={}){const t=backup.tournament||{},summary=backupSummary(backup);return {id,name:String(t.name||'').trim(),date:String(t.date||''),time:String(t.time||''),qualified:summary.qualified,files:summary.files,savedAt};}
 export function sameTournament(a,b){return a.name.toLocaleLowerCase()===b.name.toLocaleLowerCase()&&a.date===b.date&&a.name!=='';}
-export function upsertHistory(index,meta){const list=(Array.isArray(index)?index:[]).filter(entry=>entry&&typeof entry.id==='string');const existing=list.find(entry=>sameTournament(entry,meta));const entry={...meta,id:existing?existing.id:meta.id};const rest=list.filter(item=>item.id!==entry.id);const next=[entry,...rest].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.savedAt||'').localeCompare(a.savedAt||''));return {index:next.slice(0,HISTORY_LIMIT),replaced:!!existing,dropped:next.slice(HISTORY_LIMIT).map(item=>item.id),id:entry.id};}
+export function upsertHistory(index,meta){const list=(Array.isArray(index)?index:[]).filter(entry=>entry&&typeof entry.id==='string');const existing=list.find(entry=>sameTournament(entry,meta));const entry={...(existing||{}),...meta,id:existing?existing.id:meta.id};const rest=list.filter(item=>item.id!==entry.id);const next=[entry,...rest].sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.savedAt||'').localeCompare(a.savedAt||''));return {index:next.slice(0,HISTORY_LIMIT),replaced:!!existing,dropped:next.slice(HISTORY_LIMIT).map(item=>item.id),id:entry.id};}
 export function removeHistory(index,id){return (Array.isArray(index)?index:[]).filter(entry=>entry.id!==id);}
