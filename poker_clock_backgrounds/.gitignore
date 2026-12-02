@@ -1,0 +1,7 @@
+# Generated images stay local (not uploaded)
+*.png
+*.jpg
+*.svg
+previews/
+final/
+logos/
