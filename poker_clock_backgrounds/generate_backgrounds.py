@@ -25,17 +25,20 @@ FONT_REG = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 # ----------------------------------------------------------------------------
 # Colour parameters – the only thing that changes between V1..V4
 # ----------------------------------------------------------------------------
+# Ordered lightest -> darkest
 VARIANTS = {
-    "V1": ("Crimson Red", "#C8102E", "Crimson"),
-    "V2": ("Dark Red", "#8B1025", "Dark_Red"),
-    "V3": ("Deep Burgundy", "#480B18", "Burgundy"),
-    "V4": ("Onyx Black", "#111111", "Onyx_Black"),
+    "C1": ("Crimson Red", "#C8102E", "Crimson"),
+    "C2": ("Ruby Red", "#9B111E", "Ruby_Red"),
+    "C3": ("Deep Burgundy", "#480B18", "Burgundy"),
+    "C4": ("Onyx Black", "#111111", "Onyx_Black"),
 }
 CONCEPTS = {
-    "A": "Metallic Elite",
-    "B": "Architectural Luxury",
-    "C": "Liquid Silk",
-    "D": "Minimalist Prestige",
+    "V1": "Metallic Elite",
+    "V2": "Architectural Luxury",
+    "V3": "Championship Arena",
+    "V4": "Glass Edition",
+    "V5": "Royal Silk",
+    "V6": "Carbon Prestige",
 }
 
 # Shared metallic accent (champagne gold) – identical across all variants
@@ -273,7 +276,7 @@ def concept_b(base):
 # ----------------------------------------------------------------------------
 # Concept C – Liquid Silk: flowing ribbons with specular reflections
 # ----------------------------------------------------------------------------
-def concept_c(base):
+def concept_c(base, royal=True):
     img = base_layer(base, glow=0.10)
     x = XX[0]
 
@@ -318,6 +321,17 @@ def concept_c(base):
     # Very soft caustic sheen across the empty field
     sheen = np.sin(XX / 260 + np.sin(YY / 210) * 1.8) * np.sin(YY / 330 + XX / 900)
     img = img * (1 + 0.025 * sheen * CENTER_CLEAR)[..., None]
+    if royal:
+        # Royal trellis: fine diamond lattice with jewel dots, edges only
+        p1, p2 = (XX + YY) % 84, (XX - YY + 4200) % 84
+        lat = np.maximum(np.clip(1.2 - np.abs(p1 - 42) / 0.7, 0, 1) * 0,
+                         0)  # placeholder for clarity
+        lat = (np.clip(1 - np.abs(p1 - 42), 0, 1) + np.clip(1 - np.abs(p2 - 42), 0, 1))
+        dots = np.exp(-(((p1 - 0) % 84 - 0) ** 2 + 0) / 1e9) * 0
+        q1, q2 = np.minimum(p1, 84 - p1), np.minimum(p2, 84 - p2)
+        dots = np.exp(-(q1 ** 2 + q2 ** 2) / 6.0)
+        edge = smoothstep(0.80, 1.25, R)
+        img = screen(img, GOLD_MID, np.clip(lat * 0.10 + dots * 0.35, 0, 1) * edge)
     return finish(img, seed=3)
 
 
@@ -358,7 +372,118 @@ def concept_d(base):
     return finish(img, seed=4, grain=0.008)
 
 
-RENDERERS = {"A": concept_a, "B": concept_b, "C": concept_c, "D": concept_d}
+
+# ----------------------------------------------------------------------------
+# Concept V3 – Championship Arena: stage spotlights + arena floor rings
+# ----------------------------------------------------------------------------
+def concept_arena(base):
+    img = base_layer(base, glow=0.10)
+    beam_col = np.clip(base * 0.7 + 0.22, 0, 1)
+    side = 0.25 + 0.75 * smoothstep(0.45, 1.05, R)   # beams fade over centre
+    for sx, angs in [(-60, [62, 72, 80]), (W + 60, [118, 108, 100])]:
+        sy = -80
+        dx, dy = XX - sx, YY - sy
+        dist = np.sqrt(dx * dx + dy * dy)
+        ang = np.degrees(np.arctan2(dy, dx))
+        for k, a in enumerate(angs):
+            width = 2.2 + k * 0.6
+            beam = np.exp(-((ang - a) / width) ** 2) * np.exp(-dist / 1500)
+            img = screen(img, beam_col, beam * side * 0.33)
+        # lamp glow at the source
+        img = screen(img, GOLD_LIGHT * 0.7, np.exp(-dist / 90) * 0.55)
+    # Arena floor: concentric elliptical rings rising from the bottom edge
+    cy = H + 210
+    floor = np.zeros((H, W), np.float32)
+    for i, rx in enumerate([760, 900, 1060, 1240, 1450]):
+        ry = rx * 0.30
+        d = np.sqrt(((XX - CX) / rx) ** 2 + ((YY - cy) / ry) ** 2)
+        line = np.clip(1.3 - np.abs(d - 1) * ry / (0.8 + 0.25 * i), 0, 1)
+        floor += line * (0.85 - 0.12 * i)
+    sweep = 0.5 + 0.5 * np.cos((XX - CX) / W * np.pi * 2.2)
+    floor_fade = smoothstep(H * 0.62, H * 0.95, YY)
+    img = blend(img, gold_metal(0.3 + 0.6 * sweep), np.clip(floor, 0, 1) * floor_fade * 0.75)
+    # warm floor glow under the rings
+    glow = np.exp(-(((XX - CX) / 900) ** 2 + ((YY - H) / 140) ** 2))
+    img = screen(img, np.clip(base * 0.6 + 0.12, 0, 1), glow * 0.35)
+    # tiered stand lines in the upper corners (very faint)
+    tiers = (np.abs(((YY * 1.0 + np.abs(XX - CX) * 0.18) % 38) - 19) < 0.6).astype(np.float32)
+    tmask = smoothstep(0.95, 1.30, R) * (YY < H * 0.55)
+    img = screen(img, base * 0.5 + 0.06, gblur(tiers, 0.5) * tmask * 0.25)
+    return finish(img, seed=5)
+
+
+# ----------------------------------------------------------------------------
+# Concept V4 – Glass Edition: frosted glass shards over soft light
+# ----------------------------------------------------------------------------
+def concept_glass(base):
+    img = base_layer(base, glow=0.10)
+    # coloured light pools behind the glass (what the glass refracts)
+    light = np.clip(base * 1.2 + 0.18, 0, 1)
+    for (bx, by, r, a) in [(120, 260, 260, 0.55), (300, 900, 320, 0.45),
+                           (W - 140, 820, 280, 0.55), (W - 330, 170, 300, 0.45)]:
+        g = np.exp(-(((XX - bx) ** 2 + (YY - by) ** 2) / (r * r)))
+        img = screen(img, light, g * a)
+    shards = [
+        [(0, 250), (210, 180), (330, 1080), (0, 1080)],
+        [(150, 470), (420, 360), (360, 1080), (190, 1080)],
+        [(W, 0), (W - 230, 0), (W - 360, 830), (W, 920)],
+        [(W - 180, 0), (W - 430, 0), (W - 380, 700), (W - 160, 610)],
+    ]
+    blurred = np.stack([gblur(img[..., c], 18) for c in range(3)], -1)
+    for i, pts in enumerate(shards):
+        m = poly_mask([pts])
+        sh = poly_mask([[(x + (14 if i < 2 else -14), y + 14) for x, y in pts]], blur=20)
+        img = img * (1 - 0.35 * np.clip(sh - m, 0, 1))[..., None]
+        # frosted body: blurred backdrop, slight lift + diagonal reflection
+        xs = np.array([p[0] for p in pts]); ys = np.array([p[1] for p in pts])
+        u = ((XX - xs.min()) / (np.ptp(xs) + 1) + (YY - ys.min()) / (np.ptp(ys) + 1)) * 0.5
+        refl = np.exp(-((u - 0.32) / 0.07) ** 2) * 0.22 + 0.06 * (1 - u)
+        body = blurred * 1.04 + 0.025
+        body = 1 - (1 - body) * (1 - refl[..., None] * 0.9)
+        img = blend(img, np.clip(body, 0, 1), m * 0.92)
+        # crisp bright edges (glass bevel)
+        segs = [(pts[j][0], pts[j][1], pts[(j + 1) % len(pts)][0], pts[(j + 1) % len(pts)][1])
+                for j in range(len(pts))]
+        em = line_mask(segs, 1.3)
+        img = screen(img, np.array([1.0, 0.97, 0.92]), em * 0.55)
+        img = screen(img, GOLD_LIGHT, gblur(em, 3) * 0.15)
+    return finish(img, seed=6)
+
+
+# ----------------------------------------------------------------------------
+# Concept V6 – Carbon Prestige: carbon-fibre twill + chamfered gold accents
+# ----------------------------------------------------------------------------
+def concept_carbon(base):
+    img = base_layer(base, glow=0.10)
+    s = 7
+    cx_, cy_ = XX % s, YY % s
+    horiz = (((XX // s) + (YY // s)) % 4) < 2
+    tow = np.where(horiz, np.sin(np.pi * cy_ / s), np.sin(np.pi * cx_ / s))
+    # anisotropic sheen: horizontal and vertical tows catch light differently
+    light = 0.5 + 0.5 * np.cos((XX / W - YY / H) * np.pi * 1.4)
+    shade = np.where(horiz, 0.55 + 0.45 * light, 0.95 - 0.45 * light) * (0.55 + 0.45 * tow)
+    carbon = (base * 0.42 + 0.035)[None, None, :] * (0.55 + 0.75 * shade)[..., None]
+    cmask = 0.10 + 0.90 * smoothstep(0.55, 1.05, R)
+    img = blend(img, carbon, cmask * 0.9)
+    # glossy clear-coat reflection band across the top
+    gloss = np.exp(-((YY - 0.10 * H - XX * 0.08) / 70) ** 2) * cmask
+    img = screen(img, np.array([1.0, 1.0, 1.0]), gloss * 0.06)
+    # chamfered gold accents on the left / right sides and two corners
+    segs = [
+        (36, 360, 66, 330), (66, 330, 66, 750), (66, 750, 36, 720),
+        (W - 36, 360, W - 66, 330), (W - 66, 330, W - 66, 750), (W - 66, 750, W - 36, 720),
+        (W - 620, 30, W - 64, 30), (W - 64, 30, W - 30, 64), (W - 30, 64, W - 30, 300),
+        (620, H - 30, 64, H - 30), (64, H - 30, 30, H - 64), (30, H - 64, 30, H - 300),
+    ]
+    lm = line_mask(segs, 2.0)
+    sweep = 0.5 + 0.5 * np.sin(YY / H * np.pi * 2 + XX / W * 3)
+    img = blend(img, gold_metal(0.3 + 0.65 * sweep), lm * 0.95)
+    img = screen(img, GOLD_MID, gblur(lm, 5) * 0.25)
+    return finish(img, seed=8, grain=0.006)
+
+
+RENDERERS = {"V1": concept_a, "V2": concept_b, "V3": concept_arena,
+             "V4": concept_glass, "V5": concept_c, "V6": concept_carbon}
 
 
 def render(concept, variant):
@@ -446,50 +571,40 @@ def label(d, xy, text, size, bold=True, fill=(235, 235, 235)):
     d.text(xy, text, font=ImageFont.truetype(FONT_BOLD if bold else FONT_REG, size), fill=fill)
 
 
+def _sheet(rows, renders, title, tw, th, out_path):
+    pad, head, left = 22, 110, 300
+    sheet = Image.new("RGB", (left + 4 * (tw + pad) + pad, head + len(rows) * (th + pad) + 30),
+                      (22, 22, 24))
+    d = ImageDraw.Draw(sheet)
+    label(d, (pad, 26), title, 32)
+    for ci, c in enumerate(rows):
+        for vi, v in enumerate(VARIANTS):
+            x, y = left + pad + vi * (tw + pad), head + pad + ci * (th + pad)
+            sheet.paste(draw_placeholders(renders[(c, v)], "center").resize((tw, th), Image.LANCZOS), (x, y))
+            if ci == 0:
+                label(d, (x, head - 16), f"{VARIANTS[v][0]}  {VARIANTS[v][1]}", 22)
+        y = head + pad + ci * (th + pad)
+        label(d, (pad, y + th / 2 - 40), f"{c}", 44)
+        label(d, (pad, y + th / 2 + 14), CONCEPTS[c], 22, bold=False)
+    sheet.save(out_path)
+
+
 def make_previews(out_dir):
     os.makedirs(out_dir, exist_ok=True)
-    tw, th = 640, 360
-    pad, head, left = 24, 110, 260
-    sheet = Image.new("RGB", (left + 4 * (tw + pad) + pad, head + 4 * (th + pad) + 40), (22, 22, 24))
-    d = ImageDraw.Draw(sheet)
-    label(d, (pad, 28), "GENTING POKER CLOCK – BACKGROUND CONCEPTS (preview, logos = placeholders)", 34)
-    report = []
-    renders = {}
-    for ci, c in enumerate(CONCEPTS):
+    report, renders = [], {}
+    for c in CONCEPTS:
+        slug_c = f"{c}_{CONCEPTS[c].replace(' ', '_')}"
         for vi, v in enumerate(VARIANTS):
             img = render(c, v)
             renders[(c, v)] = img
             cr = center_contrast(img)
-            report.append(f"{c} {CONCEPTS[c]:22s} {v} {VARIANTS[v][0]:14s} white-text contrast (worst, centre) = {cr:4.1f}:1")
-            prev = draw_placeholders(img, "center")
-            prev.save(os.path.join(out_dir, f"{c}_{CONCEPTS[c].replace(' ', '_')}_{v}_{VARIANTS[v][2]}.png"))
-            x, y = left + pad + vi * (tw + pad), head + pad + ci * (th + pad)
-            sheet.paste(prev.resize((tw, th), Image.LANCZOS), (x, y))
-            if ci == 0:
-                label(d, (x, head - 14), f"{v} – {VARIANTS[v][0]}  {VARIANTS[v][1]}", 22)
-        y = head + pad + ci * (th + pad)
-        label(d, (pad, y + th / 2 - 40), f"{c}.", 44)
-        label(d, (pad, y + th / 2 + 14), CONCEPTS[c], 20, bold=False)
-    sheet.save(os.path.join(out_dir, "00_overview_16_concepts.png"))
-
-    # Responsible Gambling position options (per concept, V2)
-    sheet2 = Image.new("RGB", (left + 3 * (tw + pad) + pad, head + 4 * (th + pad) + 40), (22, 22, 24))
-    d2 = ImageDraw.Draw(sheet2)
-    label(d2, (pad, 28), "RESPONSIBLE GAMBLING LOGO – POSITION OPTIONS (shown on V2)", 34)
-    for ci, c in enumerate(CONCEPTS):
-        for pi, pos in enumerate(["left", "center", "right"]):
-            prev = draw_placeholders(renders[(c, "V2")], pos)
-            x, y = left + pad + pi * (tw + pad), head + pad + ci * (th + pad)
-            sheet2.paste(prev.resize((tw, th), Image.LANCZOS), (x, y))
-            if ci == 0:
-                label(d2, (x, head - 14), {"left": "1. Stanga", "center": "2. Centru", "right": "3. Dreapta"}[pos], 22)
-        y = head + pad + ci * (th + pad)
-        label(d2, (pad, y + th / 2 - 40), f"{c}.", 44)
-        label(d2, (pad, y + th / 2 + 14), CONCEPTS[c], 20, bold=False)
-    sheet2.save(os.path.join(out_dir, "01_responsible_gambling_positions.png"))
-
-    # Split-screen simulation: 4 tournaments on one TV, per concept
-    for c in CONCEPTS:
+            report.append(f"{c} {CONCEPTS[c]:22s} {VARIANTS[v][0]:14s} white-text contrast (centre) = {cr:4.1f}:1")
+            draw_placeholders(img, "center").save(
+                os.path.join(out_dir, f"{slug_c}_{vi + 1}_{VARIANTS[v][2]}.png"))
+        # one collection = one row of four, lightest -> darkest
+        _sheet([c], renders, f"{c} – {CONCEPTS[c].upper()}  (logos = placeholders)", 640, 360,
+               os.path.join(out_dir, f"10_collection_{slug_c}.png"))
+        # split-screen simulation: four tournaments on one TV
         tv = Image.new("RGB", (W, H))
         for vi, v in enumerate(VARIANTS):
             q = draw_placeholders(renders[(c, v)], "center").resize((W // 2, H // 2), Image.LANCZOS)
@@ -497,11 +612,13 @@ def make_previews(out_dir):
         dd = ImageDraw.Draw(tv)
         dd.line([(W // 2, 0), (W // 2, H)], fill=(0, 0, 0), width=4)
         dd.line([(0, H // 2), (W, H // 2)], fill=(0, 0, 0), width=4)
-        tv.save(os.path.join(out_dir, f"02_split_screen_4x_{c}_{CONCEPTS[c].replace(' ', '_')}.png"))
-
+        tv.save(os.path.join(out_dir, f"20_split_screen_{slug_c}.png"))
+        print(report[-4:], flush=True)
+    _sheet(list(CONCEPTS), renders,
+           "GENTING POKER CLOCK – 6 CONCEPTS x 4 COLOURS (logos = placeholders)", 480, 270,
+           os.path.join(out_dir, "00_overview_24_previews.png"))
     with open(os.path.join(out_dir, "contrast_report.txt"), "w") as fh:
         fh.write("\n".join(report) + "\n")
-    print("\n".join(report))
 
 
 def make_final(concept, rg_pos, genting, rg_logo, out_dir, colours=None):
